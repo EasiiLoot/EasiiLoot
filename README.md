@@ -64,6 +64,10 @@ python tools/raidbots_to_import.py https://www.raidbots.com/simbot/report/<RaidR
 
 `tools/sample_import_string.txt` contains a string with made-up test data to try the UI.
 
+## Releasing
+
+Bump `## Version` in `EasiiLoot/EasiiLoot.toc` (and the Companion version in `companion/winres/winres.json` if it changed), commit, then push a matching tag, e.g. `git tag v0.10.2 && git push origin v0.10.2`. The [Release workflow](.github/workflows/release.yml) tests and builds both files and publishes them as a pre-release.
+
 ## Not affiliated
 
 EasiiLoot is a fan project. It is not affiliated with or endorsed by Raidbots or Blizzard Entertainment.
