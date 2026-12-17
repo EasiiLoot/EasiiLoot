@@ -10,6 +10,7 @@ Texts for the CurseForge project. Paste them by hand in the CurseForge authors c
 | License | MIT License |
 | Source | https://github.com/EasiiLoot/EasiiLoot |
 | Issues | https://github.com/EasiiLoot/EasiiLoot/issues |
+| Discord | https://discord.gg/kCBU3ZPDMb |
 | Description | [description.md](description.md) (choose Markdown as the editor format) |
 
 ## Automatic uploads
