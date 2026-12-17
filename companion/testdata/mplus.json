@@ -1,0 +1,5 @@
+{"simbot":{"simType":"droptimizer","meta":{"rawFormData":{"droptimizer":{"difficulty":"mythic-plus-10"}},
+"itemLibrary":[{"id":2001,"name":"Dagger","sources":[{"instanceId":1210,"encounterId":2580}]}],
+"instanceLibrary":[{"id":1210,"name":"Darkflame Cleft","type":"dungeon","encounters":[{"id":2580,"name":"Ol' Waxbeard"}]}]}},
+"sim":{"players":[{"name":"Testchar","specialization":"Frost Mage","collected_data":{"dps":{"mean":1005000.0}}}],
+"profilesets":{"metric":"dps","results":[{"name":"-1/0/mythic-plus-10/2001/684/0/main_hand///","mean":1050000}]}}}

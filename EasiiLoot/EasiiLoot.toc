@@ -1,0 +1,18 @@
+## Interface: 120107, 120200
+## Title: |cffe6384aEasii|rLoot
+## Notes: Raidbots-Droptimizer-Ergebnisse ingame: bestes Upgrade pro Dungeon und Raid.
+## Notes-deDE: Raidbots-Droptimizer-Ergebnisse ingame: bestes Upgrade pro Dungeon und Raid.
+## Notes-enUS: Raidbots Droptimizer results in game: best upgrade per dungeon and raid.
+## Author: Easii
+## Version: 0.10.1
+## SavedVariables: EasiiLootDB
+## IconTexture: Interface\AddOns\EasiiLoot\media\logo_red
+## AddonCompartmentFunc: EasiiLoot_OnCompartmentClick
+## Category: Loot
+
+Locale.lua
+Core.lua
+Features.lua
+Group.lua
+UI.lua
+Minimap.lua

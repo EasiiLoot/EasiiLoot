@@ -1,0 +1,10 @@
+{"simbot":{"simType":"droptimizer","meta":{"rawFormData":{"droptimizer":{"difficulty":"raid-heroic"},"character":{"realm":"Testrealm"}},
+"itemLibrary":[{"id":1001,"name":"Ring of Ü","sources":[{"instanceId":1296,"encounterId":2639}]},{"id":1002,"name":"Helm","sources":[]},{"id":2001,"name":"Dagger","sources":[{"instanceId":1210,"encounterId":2580}]}],
+"instanceLibrary":[{"id":1296,"name":"Liberation of Undermine","type":"raid","encounters":[{"id":2639,"name":"Vexie"},{"id":2640,"name":"Cauldron"}]},{"id":1210,"name":"Darkflame Cleft","type":"dungeon","encounters":[{"id":2580,"name":"Ol' Waxbeard"}]}]}},
+"sim":{"players":[{"name":"Testchar","specialization":"Frost Mage","collected_data":{"dps":{"mean":1000000.0}}}],
+"profilesets":{"metric":"dps","results":[
+{"name":"1296/2639/raid-heroic/1001/678/0/finger1///","mean":1031000.37},
+{"name":"1296/2639/raid-heroic/1001/678/0/finger2///","mean":1029000},
+{"name":"1296/2640/raid-heroic/1002/678/0/head///","mean":1012345.67},
+{"name":"1296/-1/raid-heroic/1002/678/0/head///","mean":1100000},
+{"name":"1296/2640/raid-heroic/1002/678/0/head///","mean":990000}]}}}

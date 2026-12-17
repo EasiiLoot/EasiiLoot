@@ -1,0 +1,16 @@
+# Build output and release archives (published as GitHub Releases, not committed)
+*.exe
+*.zip
+*.syso
+dist/
+
+# Python
+__pycache__/
+*.pyc
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

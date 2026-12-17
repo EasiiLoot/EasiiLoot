@@ -1,0 +1,73 @@
+# EasiiLoot
+
+**Raidbots Droptimizer results in World of Warcraft.** EasiiLoot shows your best expected upgrade for every dungeon, raid boss and bonus roll directly in game, so you know where to spend your keys and your time.
+
+> Status: beta (addon v0.10.1, Companion v1.2.0). Retail only.
+
+## How it works
+
+1. Run a [Raidbots](https://www.raidbots.com) Droptimizer for your raid and/or Mythic+ dungeons.
+2. Paste the report links into the **EasiiLoot Companion** (Windows app). It builds one import string and copies it for you.
+3. In game: `/eloot import`, paste, **Import**.
+
+The Companion never writes into your WoW folder. It only produces a string to copy.
+
+## Features
+
+- **Dungeons & Raids:** best upgrade per dungeon and per raid boss, sorted by gain, with item list, tooltip and shift-click links. Dungeon teleport buttons right next to each dungeon.
+- **Bonus rolls:** separate tab for the Raidbots bonus roll Droptimizer.
+- **Tooltips:** every item with a simulated upgrade shows "EasiiLoot expected upgrade +x %" everywhere (loot window, Adventure Guide, chat links, bags).
+- **Loot alerts:** a popup when an upgrade for you drops, for you or someone in your group, with a ready-to-send whisper.
+- **Weekly plan:** average gain per drop and Great Vault expectation.
+- **Group tab:** see who in your party or raid benefits most from each dungeon or boss, and which keys the group holds.
+- **Owned items:** items you already have at the same or higher item level are greyed out or hidden.
+- Profiles per character and spec, English and German UI, minimap button.
+
+## Repository layout
+
+| Path | What |
+|---|---|
+| `EasiiLoot/` | The addon. Copy this folder to `World of Warcraft/_retail_/Interface/AddOns/`. |
+| `companion/` | EasiiLoot Companion, a portable Windows app (Go + WebView2). See [companion/BUILD.md](companion/BUILD.md). |
+| `tools/` | `raidbots_to_import.py`, the Python reference implementation of the converter, plus test fixtures. |
+| `docs/` | [Import format, SavedVariables and addon messages](docs/FORMAT.md). |
+
+## Installation
+
+Download the latest release from the [Releases](../../releases) page:
+
+- **Addon:** unzip `EasiiLoot` into `World of Warcraft/_retail_/Interface/AddOns/`.
+- **Companion:** `EasiiLoot-Companion.exe` is portable, no installer. It needs the Microsoft Edge WebView2 Runtime (preinstalled on Windows 10/11). Windows SmartScreen may warn because the file is not code-signed yet: *More info* → *Run anyway*.
+
+## Commands
+
+`/easiiloot` or `/eloot` opens the window.
+
+| Command | Effect |
+|---|---|
+| `/eloot raid`, `/eloot dungeon`, `/eloot import`, `/eloot plan`, `/eloot group`, `/eloot settings` | Open a specific tab |
+| `/eloot en`, `/eloot de` | Switch language |
+| `/eloot minimap` | Toggle the minimap button |
+| `/eloot tooltip` | Toggle the tooltip line |
+| `/eloot loot` / `/eloot testloot` | Toggle loot alerts / show a preview |
+| `/eloot owned` | Hide or show items you already own |
+| `/eloot bonus` | Hide or show the bonus roll tab |
+| `/eloot grouptest` | Add two local test members to the group tab |
+
+## Without the Companion
+
+`tools/raidbots_to_import.py` uses only the Python standard library and builds the same string:
+
+```sh
+python tools/raidbots_to_import.py https://www.raidbots.com/simbot/report/<RaidReportID> <MPlusReportID>
+```
+
+`tools/sample_import_string.txt` contains a string with made-up test data to try the UI.
+
+## Not affiliated
+
+EasiiLoot is a fan project. It is not affiliated with or endorsed by Raidbots or Blizzard Entertainment.
+
+## License
+
+[MIT](LICENSE)
