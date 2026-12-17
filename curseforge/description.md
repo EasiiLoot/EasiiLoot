@@ -32,6 +32,7 @@ Get the Companion from the [GitHub releases](https://github.com/EasiiLoot/EasiiL
 | `/eloot settings` | Open the settings |
 | `/eloot en`, `/eloot de` | Switch the language |
 | `/eloot minimap` | Show or hide the minimap button |
+| `/eloot discord` | Show the Discord invite link |
 | `/eloot testloot` | Preview the loot alert window |
 
 ## Good to know
