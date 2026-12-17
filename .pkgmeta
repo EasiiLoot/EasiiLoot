@@ -1,0 +1,22 @@
+# BigWigsMods packager config (used by the CurseForge upload in .github/workflows/release.yml).
+# The addon lives in the EasiiLoot/ subfolder; everything else in the repo stays out of the package.
+package-as: EasiiLoot
+
+move-folders:
+  EasiiLoot/EasiiLoot: EasiiLoot
+
+ignore:
+  - companion
+  - tools
+  - docs
+  - curseforge
+  - README.md
+  - LICENSE
+  - CHANGELOG.md
+  - EasiiLoot/media/logo_preview.png
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+enable-nolib-creation: no

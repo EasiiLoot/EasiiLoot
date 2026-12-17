@@ -1,7 +1,8 @@
 name: Release
 
 # Push a tag like v0.10.1 to build the addon zip and the Companion exe
-# and publish them as a GitHub (pre-)release.
+# and publish them as a GitHub release (v0.* tags as pre-release).
+# From v1.0.0 on, the addon is also uploaded to CurseForge (see curseforge/README.md).
 on:
   push:
     tags: ["v*"]
@@ -54,7 +55,33 @@ jobs:
         with:
           name: EasiiLoot v${{ steps.v.outputs.addon }} + Companion v${{ steps.v.outputs.companion }}
           body_path: dist/notes.md
-          prerelease: true
+          prerelease: ${{ startsWith(github.ref_name, 'v0.') }}
           files: |
             dist/EasiiLoot-v${{ steps.v.outputs.addon }}.zip
             dist/EasiiLoot-Companion-v${{ steps.v.outputs.companion }}.zip
+
+  curseforge:
+    needs: release
+    if: ${{ !startsWith(github.ref_name, 'v0.') }}
+    runs-on: ubuntu-latest
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      CF_PROJECT_ID: ${{ vars.CF_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Use only this version's changelog section
+        run: |
+          awk -v h="## ${GITHUB_REF_NAME}" '$0==h{f=1;next} /^## /{f=0} f' CHANGELOG.md > /tmp/section.md
+          if [ ! -s /tmp/section.md ]; then
+            echo "::error::CHANGELOG.md has no '## ${GITHUB_REF_NAME}' section"; exit 1
+          fi
+          mv /tmp/section.md CHANGELOG.md
+
+      - name: Upload to CurseForge
+        if: ${{ env.CF_API_KEY != '' && env.CF_PROJECT_ID != '' }}
+        uses: BigWigsMods/packager@v2
+        with:
+          args: -p ${{ env.CF_PROJECT_ID }}

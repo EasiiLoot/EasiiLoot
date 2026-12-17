@@ -1,0 +1,26 @@
+# Changelog
+
+Each `## vX.Y.Z` section is uploaded as the changelog of that version on CurseForge, so keep the heading format.
+
+## v0.10.1
+
+### New
+- **Settings menu:** open it with **Settings** in the bottom right of the window or with `/eloot settings`.
+- **7 color themes**, each with a matching logo.
+- Options for window size, minimap button, loot popup, item tooltip, sounds, the outdated data warning, the bonus roll tab and group sharing.
+
+### Fixed
+- The boss column no longer overlaps the DPS values.
+- Correct indentation in the raid list.
+- The mouse wheel now scrolls about 3 rows at a time.
+- Long item and boss names wrap instead of being cut off.
+
+## v0.9.2
+
+### Fixed
+- Loot popup: a new drop no longer overwrites the previous one, so the trade whisper always goes to the right player.
+- Bonus roll loot from other players no longer shows up in the popup (it is soulbound).
+
+### Changed
+- The loot popup is now a small window that collects all drops of the encounter, sorted by upgrade. Rows can be closed one by one and disappear after 3 minutes.
+- New command `/eloot testloot` shows test drops.
