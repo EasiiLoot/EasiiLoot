@@ -478,6 +478,32 @@ local function CreatePanel(parent)
     return p
 end
 
+-- Schreibgeschütztes Feld mit dem Discord-Link: WoW kann keine URLs öffnen,
+-- daher Klick = alles markieren, kopieren mit Strg+C.
+local function DiscordField(parent, width)
+    local box = CreateFrame("Frame", nil, parent)
+    box:SetSize(width, 26)
+    Fill(box, T.itemRow)
+    local boxBorder = Border(box, T.border)
+    local eb = CreateFrame("EditBox", nil, box)
+    eb:SetPoint("TOPLEFT", 8, 0)
+    eb:SetPoint("BOTTOMRIGHT", -8, 0)
+    eb:SetAutoFocus(false)
+    eb:SetFont(FONT, 11, "")
+    eb:SetTextColor(T.text[1], T.text[2], T.text[3])
+    eb:SetText(EL.DISCORD_URL)
+    eb:SetCursorPosition(0)
+    eb:SetScript("OnTextChanged", function(self)
+        if self:GetText() ~= EL.DISCORD_URL then self:SetText(EL.DISCORD_URL) self:HighlightText() end
+    end)
+    eb:SetScript("OnEditFocusGained", function(self) self:HighlightText() boxBorder:SetColor(T.accent) end)
+    eb:SetScript("OnEditFocusLost", function(self) self:HighlightText(0, 0) self:SetCursorPosition(0) boxBorder:SetColor(T.border) end)
+    eb:SetScript("OnMouseUp", function(self) self:HighlightText() end)
+    eb:SetScript("OnEscapePressed", eb.ClearFocus)
+    eb:SetScript("OnEnterPressed", eb.ClearFocus)
+    return box
+end
+
 ------------------------------------------------------------------------
 -- Import-Seite
 ------------------------------------------------------------------------
@@ -491,7 +517,7 @@ local function CreateImportPanel(parent)
     local box = CreateFrame("Frame", nil, p)
     box:SetPoint("TOPLEFT", 0, -20)
     box:SetPoint("RIGHT", 0, 0)
-    box:SetHeight(200)
+    box:SetHeight(140)
     Fill(box, T.itemRow)
     local boxBorder = Border(box, T.border)
 
@@ -645,7 +671,7 @@ local function CreateImportPanel(parent)
 
     -- Info-Karte
     local infoLbl = SectionLabel(p, "CURRENT_DATA")
-    infoLbl:SetPoint("TOPLEFT", importBtn, "BOTTOMLEFT", 0, -44)
+    infoLbl:SetPoint("TOPLEFT", importBtn, "BOTTOMLEFT", 0, -40)
     local card = CreateFrame("Frame", nil, p)
     card:SetPoint("TOPLEFT", infoLbl, "BOTTOMLEFT", 0, -8)
     card:SetPoint("RIGHT", 0, 0)
@@ -659,6 +685,30 @@ local function CreateImportPanel(parent)
     info1:SetPoint("TOPLEFT", 16, -14)
     local info2 = Text(card, 11, T.textDim)
     info2:SetPoint("TOPLEFT", info1, "BOTTOMLEFT", 0, -7)
+
+    -- Community-Karte mit Discord-Link
+    local commLbl = SectionLabel(p, "SET_SEC_COMMUNITY")
+    commLbl:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -18)
+    local comm = CreateFrame("Frame", nil, p)
+    comm:SetPoint("TOPLEFT", commLbl, "BOTTOMLEFT", 0, -8)
+    comm:SetPoint("RIGHT", 0, 0)
+    comm:SetHeight(50)
+    Fill(comm, T.panel)
+    local commBar = Tex(comm, "ARTWORK", T.accent)
+    commBar:SetPoint("TOPLEFT")
+    commBar:SetPoint("BOTTOMLEFT")
+    commBar:SetWidth(3)
+    local discord = DiscordField(comm, 230)
+    discord:SetPoint("RIGHT", -12, 0)
+    local commText = Text(comm, 13, T.text)
+    commText:SetPoint("TOPLEFT", 16, -10)
+    commText:SetPoint("RIGHT", discord, "LEFT", -12, 0)
+    LT(commText, function() return L.SET_DISCORD end)
+    local commDesc = Text(comm, 10, T.textDim)
+    commDesc:SetPoint("TOPLEFT", commText, "BOTTOMLEFT", 0, -4)
+    commDesc:SetPoint("RIGHT", discord, "LEFT", -12, 0)
+    commDesc:SetWordWrap(false)
+    LT(commDesc, function() return L.SET_DISCORD_DESC end)
 
     function p:Refresh()
         local profile = EL:GetActiveProfile()

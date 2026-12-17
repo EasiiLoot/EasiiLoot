@@ -2,6 +2,13 @@
 
 Each `## vX.Y.Z` section is uploaded as the changelog of that version on CurseForge, so keep the heading format.
 
+## v1.0.0
+
+First release on CurseForge.
+
+### New
+- **Discord link:** the import tab now has a Community card with the EasiiLoot Discord invite. Click the field and copy it with Ctrl+C. `/eloot discord` shows the link as well.
+
 ## v0.10.1
 
 ### New

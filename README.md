@@ -2,7 +2,7 @@
 
 **Raidbots Droptimizer results in World of Warcraft.** EasiiLoot shows your best expected upgrade for every dungeon, raid boss and bonus roll directly in game, so you know where to spend your keys and your time.
 
-> Status: beta (addon v0.10.1, Companion v1.2.0). Retail only.
+> Addon v1.0.0, Companion v1.2.0. Retail only. Questions, bugs and ideas: [EasiiLoot Discord](https://discord.gg/kCBU3ZPDMb).
 
 ## How it works
 
@@ -48,6 +48,7 @@ Download the latest release from the [Releases](../../releases) page:
 | `/eloot raid`, `/eloot dungeon`, `/eloot import`, `/eloot plan`, `/eloot group`, `/eloot settings` | Open a specific tab |
 | `/eloot en`, `/eloot de` | Switch language |
 | `/eloot minimap` | Toggle the minimap button |
+| `/eloot discord` | Show the Discord invite link |
 | `/eloot tooltip` | Toggle the tooltip line |
 | `/eloot loot` / `/eloot testloot` | Toggle loot alerts / show a preview |
 | `/eloot owned` | Hide or show items you already own |
@@ -66,7 +67,7 @@ python tools/raidbots_to_import.py https://www.raidbots.com/simbot/report/<RaidR
 
 ## Releasing
 
-Bump `## Version` in `EasiiLoot/EasiiLoot.toc` (and the Companion version in `companion/winres/winres.json` if it changed), commit, then push a matching tag, e.g. `git tag v0.10.2 && git push origin v0.10.2`. The [Release workflow](.github/workflows/release.yml) tests and builds both files and publishes them as a pre-release.
+Bump `## Version` in `EasiiLoot/EasiiLoot.toc` (and the Companion version in `companion/winres/winres.json` if it changed), commit, then push a matching tag, e.g. `git tag v1.0.1 && git push origin v1.0.1`. The [Release workflow](.github/workflows/release.yml) tests and builds both files and publishes them as a pre-release.
 
 ## Not affiliated
 

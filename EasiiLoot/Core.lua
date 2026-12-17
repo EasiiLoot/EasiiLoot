@@ -8,6 +8,7 @@ _G.EasiiLoot = EL -- für /dump und Debugging
 
 EL.SCHEMA = 1                 -- Version des SavedVariables-Schemas
 EL.PREFIX = "RBDT1:"          -- Präfix des Import-Strings (Formatversion 1)
+EL.DISCORD_URL = "https://discord.gg/kCBU3ZPDMb"  -- dauerhafter Invite, läuft nie ab
 
 ------------------------------------------------------------------------
 -- Farbthemen (Akzentfarbe + passendes Logo)
@@ -627,6 +628,25 @@ if CreateFrame then
         end
     end)
 
+    StaticPopupDialogs["EASIILOOT_DISCORD"] = {
+        text = "%s",
+        button1 = CLOSE or OKAY,
+        hasEditBox = true,
+        editBoxWidth = 260,
+        OnShow = function(self)
+            local eb = self.editBox or self.EditBox
+            eb:SetText(EL.DISCORD_URL)
+            eb:HighlightText()
+            eb:SetFocus()
+        end,
+        EditBoxOnTextChanged = function(eb)
+            if eb:GetText() ~= EL.DISCORD_URL then eb:SetText(EL.DISCORD_URL) eb:HighlightText() end
+        end,
+        EditBoxOnEscapePressed = function(eb) eb:GetParent():Hide() end,
+        EditBoxOnEnterPressed = function(eb) eb:GetParent():Hide() end,
+        timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+    }
+
     SLASH_EASIILOOT1 = "/easiiloot"
     SLASH_EASIILOOT2 = "/eloot"
     SlashCmdList["EASIILOOT"] = function(msg)
@@ -668,12 +688,20 @@ if CreateFrame then
             EL:ToggleBonusTab()
         elseif msg == "minimap" then
             EL:ToggleMinimapButton()
+        elseif msg == "discord" then
+            EL:ShowDiscord()
         elseif msg == "de" or msg == "en" then
             EL:SetLanguage(msg)
         else
             EL:ToggleUI()
         end
     end
+end
+
+-- Discord-Link: WoW kann keine URLs öffnen, daher ein Feld zum Kopieren.
+function EL:ShowDiscord()
+    print(EL:Tag() .. "Discord: |cff58a6ff" .. EL.DISCORD_URL .. "|r")
+    StaticPopup_Show("EASIILOOT_DISCORD", L.DISCORD_POPUP)
 end
 
 function EL:SetLanguage(lang)
