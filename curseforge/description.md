@@ -40,8 +40,8 @@ Get the Companion from the [GitHub releases](https://github.com/EasiiLoot/EasiiL
 - The data is only as fresh as your last sim. EasiiLoot warns you when your equipped gear has changed since then.
 - The Companion is not code-signed yet, so Windows SmartScreen may warn the first time. Click *More info*, then *Run anyway*.
 
-## Feedback and source
+## Feedback, Discord and source
 
-Bug reports and ideas are welcome on [GitHub Issues](https://github.com/EasiiLoot/EasiiLoot/issues). EasiiLoot is open source under the MIT license.
+Bug reports and ideas are welcome on [GitHub Issues](https://github.com/EasiiLoot/EasiiLoot/issues) or on the [EasiiLoot Discord](https://discord.gg/kCBU3ZPDMb). EasiiLoot is open source under the MIT license.
 
 EasiiLoot is a fan project and is not affiliated with or endorsed by Raidbots or Blizzard Entertainment.
