@@ -275,16 +275,30 @@ end
 
 -- Bonuswürfe (immer seelengebunden) erkennen: Chatzeile "X erhält Bonusbeute: ..."
 local bonusPatterns
-local function buildBonusPatterns()
-    bonusPatterns = {}
-    for _, g in ipairs({ "LOOT_ITEM_BONUS_ROLL", "LOOT_ITEM_BONUS_ROLL_MULTIPLE",
-        "LOOT_ITEM_BONUS_ROLL_SELF", "LOOT_ITEM_BONUS_ROLL_SELF_MULTIPLE" }) do
+local function buildPatterns(globals)
+    local out = {}
+    for _, g in ipairs(globals) do
         local s = _G[g]
         if type(s) == "string" then
             s = s:gsub("([%(%)%.%[%]%*%+%-%?%^%$])", "%%%1"):gsub("%%s", ".+"):gsub("%%d", "%%d+")
-            bonusPatterns[#bonusPatterns + 1] = "^" .. s
+            out[#out + 1] = "^" .. s
         end
     end
+    return out
+end
+local function buildBonusPatterns()
+    bonusPatterns = buildPatterns({ "LOOT_ITEM_BONUS_ROLL", "LOOT_ITEM_BONUS_ROLL_MULTIPLE",
+        "LOOT_ITEM_BONUS_ROLL_SELF", "LOOT_ITEM_BONUS_ROLL_SELF_MULTIPLE" })
+end
+-- Nur echte Beute ("erhält Beute"), nicht "erhält Gegenstand" (Handel, Aufwertung,
+-- Katalysator, Herstellung, Quest)
+local dropPatterns
+local function isDropMessage(msg)
+    if not dropPatterns then
+        dropPatterns = buildPatterns({ "LOOT_ITEM", "LOOT_ITEM_MULTIPLE", "LOOT_ITEM_SELF", "LOOT_ITEM_SELF_MULTIPLE" })
+    end
+    for _, p in ipairs(dropPatterns) do if msg:find(p) then return true end end
+    return false
 end
 local function isBonusMessage(msg)
     if not bonusPatterns then buildBonusPatterns() end
@@ -332,6 +346,7 @@ local function onLoot(link, itemId, player, isBonus)
 end
 EL.TestLootPopup = function(link, itemId, player) addEntry(link, tonumber(itemId), player) end
 EL.IsBonusLootMessage = isBonusMessage
+EL.IsDropLootMessage = function(m) return isDropMessage(m) end
 
 ------------------------------------------------------------------------
 -- Daten-Warnungen (alt / Gear geändert)
@@ -373,11 +388,16 @@ function EL:GetDataWarnings(profile)
             local sid = SLOT_IDS[slot]
             if sid and type(v) == "table" then
                 local wantId, wantIlvl = tonumber(v[1]), tonumber(v[2])
+                -- Raidbots kann das Gear im Sim hochstufen ("Upgrade Equipped"), dann ist
+                -- die Sim-Stufe höher als ingame. Als geändert gilt daher nur ein anderes
+                -- Item oder ein Item, das ingame inzwischen höher ist als im Sim.
+                local function matches(id, ilvl)
+                    return id == wantId and (not wantIlvl or not ilvl or wantIlvl == 0 or ilvl <= wantIlvl)
+                end
                 local id, ilvl = equippedNow(sid)
-                local same = id == wantId and (not wantIlvl or not ilvl or wantIlvl == 0 or ilvl == wantIlvl)
+                local same = matches(id, ilvl)
                 if not same and PAIRS[slot] then
-                    local oid, oilvl = equippedNow(SLOT_IDS[PAIRS[slot]])
-                    same = oid == wantId and (not wantIlvl or not oilvl or wantIlvl == 0 or oilvl == wantIlvl)
+                    same = matches(equippedNow(SLOT_IDS[PAIRS[slot]]))
                 end
                 if not same and id ~= nil then w.changed[#w.changed + 1] = slot end
             end
@@ -488,7 +508,14 @@ if CreateFrame then
             local msg, player = ...
             if isSecret(msg) or isSecret(player) or type(msg) ~= "string" then return end
             local link = msg:match("|c.-|Hitem:.-|h.-|h|r") or msg:match("|Hitem:.-|h.-|h")
-            if link then pcall(onLoot, link, nil, player, isBonusMessage(msg)) end
+            if not link then return end
+            local bonus = isBonusMessage(msg)
+            if not bonus then
+                -- Beute nur in Instanzen und nur als echter Drop
+                local inInstance = IsInInstance and IsInInstance()
+                if not inInstance or not isDropMessage(msg) then return end
+            end
+            pcall(onLoot, link, nil, player, bonus)
         elseif event == "PLAYER_SPECIALIZATION_CHANGED" then
             if ... ~= "player" then return end
             EL:InvalidateIndex()

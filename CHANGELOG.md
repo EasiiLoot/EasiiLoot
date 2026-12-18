@@ -2,6 +2,12 @@
 
 Each `## vX.Y.Z` section is uploaded as the changelog of that version on CurseForge, so keep the heading format.
 
+## v1.0.2
+
+### Fixed
+- **Loot popup:** items you get from a trade, an upgrade or the Catalyst no longer show up as "ask for trade". Only real drops inside instances count.
+- **Gear changed warning:** no longer reports changed slots when Raidbots simmed your equipped gear upgraded. A slot only counts as changed if the item is different or now has a higher item level than in the sim.
+
 ## v1.0.0
 
 First release on CurseForge.
