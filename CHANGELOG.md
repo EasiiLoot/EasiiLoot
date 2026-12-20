@@ -2,6 +2,11 @@
 
 Each `## vX.Y.Z` section is uploaded as the changelog of that version on CurseForge, so keep the heading format.
 
+## v1.0.3
+
+### Fixed
+- **Loot popup:** bonus rolls and other soulbound extras from other players no longer show up after a boss with group loot. If the boss has a loot roll window, only the items from that window count.
+
 ## v1.0.2
 
 ### Fixed

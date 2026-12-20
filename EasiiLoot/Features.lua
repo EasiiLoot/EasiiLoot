@@ -309,8 +309,34 @@ end
 local bonusMarks = {}     -- "name:itemId" -> Zeit
 local seen = {}           -- Duplikate (Chat + Encounter-Event) vermeiden
 
-local function addEntry(link, itemId, player)
+-- Gruppenbeute: Was über das Loot-Roll-Fenster ging, steht in der Loot-Historie des
+-- Encounters. Gibt es dort Einträge, zählen nur diese Items (Bonuswürfe und andere
+-- seelengebundene Extras tauchen dort nicht auf). Ohne Historie (persönliche Beute,
+-- M+-Truhe) bleibt alles wie bisher.
+local lastEncounter = { id = nil, t = 0 }
+local function rollItemsFor(encounterID)
+    if not encounterID or isSecret(encounterID) then return nil end
+    if not (C_LootHistory and C_LootHistory.GetSortedDropsForEncounter) then return nil end
+    local ok, drops = pcall(C_LootHistory.GetSortedDropsForEncounter, encounterID)
+    if not ok or type(drops) ~= "table" or #drops == 0 then return nil end
+    local set = {}
+    for _, d in ipairs(drops) do
+        local link = d.itemHyperlink
+        local id = link and not isSecret(link) and tonumber(link:match("item:(%d+)"))
+        if id then set[id] = true end
+    end
+    return next(set) and set or nil
+end
+EL.RollItemsFor = rollItemsFor
+
+local function addEntry(link, itemId, player, encounterID)
     if not EL.db or EL.db.ui.lootPopup == false then return end
+    -- Ohne Encounter-ID (Chatzeile): den zuletzt gelegten Boss der letzten 10 Minuten nehmen
+    if not encounterID and lastEncounter.id and (GetTime and GetTime() or 0) - lastEncounter.t < 600 then
+        encounterID = lastEncounter.id
+    end
+    local rolled = rollItemsFor(encounterID)
+    if rolled and not rolled[itemId] then return end
     local short = player and Ambiguate and Ambiguate(player, "short") or player
     local me = UnitName and UnitName("player")
     local isSelf = (short == nil or short == me)
@@ -330,7 +356,7 @@ local function addEntry(link, itemId, player)
     if EL.db.ui.lootSound ~= false and PlaySound and SOUNDKIT and SOUNDKIT.UI_EPICLOOT_TOAST then pcall(PlaySound, SOUNDKIT.UI_EPICLOOT_TOAST) end
 end
 
-local function onLoot(link, itemId, player, isBonus)
+local function onLoot(link, itemId, player, isBonus, encounterID)
     if isSecret(link) or isSecret(itemId) or isSecret(player) then return end
     itemId = tonumber(itemId) or (link and tonumber(link:match("item:(%d+)")))
     if not itemId then return end
@@ -341,8 +367,8 @@ local function onLoot(link, itemId, player, isBonus)
         return
     end
     -- Kurz warten: die Bonuswurf-Chatzeile kann nach dem Encounter-Event kommen
-    if C_Timer then C_Timer.After(1.5, function() addEntry(link, itemId, player) end)
-    else addEntry(link, itemId, player) end
+    if C_Timer then C_Timer.After(3, function() addEntry(link, itemId, player, encounterID) end)
+    else addEntry(link, itemId, player, encounterID) end
 end
 EL.TestLootPopup = function(link, itemId, player) addEntry(link, tonumber(itemId), player) end
 EL.IsBonusLootMessage = isBonusMessage
@@ -494,6 +520,7 @@ if CreateFrame then
     local ev = CreateFrame("Frame")
     ev:RegisterEvent("ENCOUNTER_LOOT_RECEIVED")
     ev:RegisterEvent("CHAT_MSG_LOOT")
+    ev:RegisterEvent("ENCOUNTER_END")
     ev:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
     ev:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
     pcall(ev.RegisterEvent, ev, "ACTIVE_PLAYER_SPECIALIZATION_CHANGED")
@@ -502,8 +529,16 @@ if CreateFrame then
     local warned = false
     ev:SetScript("OnEvent", function(_, event, ...)
         if event == "ENCOUNTER_LOOT_RECEIVED" then
-            local _, itemId, link, _, player = ...
-            pcall(onLoot, link, itemId, player)
+            local encounterID, itemId, link, _, player = ...
+            if encounterID and not isSecret(encounterID) then
+                lastEncounter.id, lastEncounter.t = encounterID, GetTime and GetTime() or 0
+            end
+            pcall(onLoot, link, itemId, player, false, encounterID)
+        elseif event == "ENCOUNTER_END" then
+            local encounterID, _, _, _, success = ...
+            if success == 1 and encounterID and not isSecret(encounterID) then
+                lastEncounter.id, lastEncounter.t = encounterID, GetTime and GetTime() or 0
+            end
         elseif event == "CHAT_MSG_LOOT" then
             local msg, player = ...
             if isSecret(msg) or isSecret(player) or type(msg) ~= "string" then return end
