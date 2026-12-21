@@ -565,6 +565,16 @@ if CreateFrame then
         elseif event == "PLAYER_ENTERING_WORLD" and not warned then
             warned = true
             C_Timer.After(8, function()
+                -- Einmal pro neuer Version kurz sagen, was neu ist (nicht bei Erstinstallation)
+                local v = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("EasiiLoot", "Version")
+                if EL.db and v then
+                    local last = EL.db.ui.lastVersion
+                    EL.db.ui.lastVersion = v
+                    local existing = type(EL.db.profiles) == "table" and next(EL.db.profiles) ~= nil
+                    if (last and last ~= v) or (not last and existing) then
+                        print("|c" .. ns.accentHex .. "EasiiLoot|r: " .. L.WHATS_NEW:format(v))
+                    end
+                end
                 local w = EL.db and EL:GetDataWarnings()
                 if not w then return end
                 local prefix = "|c" .. ns.accentHex .. "EasiiLoot|r: "

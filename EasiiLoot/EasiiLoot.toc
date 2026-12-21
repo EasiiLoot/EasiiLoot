@@ -4,7 +4,7 @@
 ## Notes-deDE: Raidbots-Droptimizer-Ergebnisse ingame: bestes Upgrade pro Dungeon und Raid.
 ## Notes-enUS: Raidbots Droptimizer results in game: best upgrade per dungeon and raid.
 ## Author: Easii
-## Version: 1.0.3
+## Version: 1.0.4
 ## SavedVariables: EasiiLootDB
 ## IconTexture: Interface\AddOns\EasiiLoot\media\logo_red
 ## AddonCompartmentFunc: EasiiLoot_OnCompartmentClick

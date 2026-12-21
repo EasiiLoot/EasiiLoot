@@ -1078,9 +1078,14 @@ local function CreateListPanel(parent, kind)
         end)
         row:SetScript("OnLeave", function(r) r.hl:Hide() GameTooltip:Hide() end)
         row:SetScript("OnClick", function(r)
-            if r.item and IsModifiedClick and IsModifiedClick("CHATLINK") then
-                local _, link = getItemDisplay(r.item)
-                if link and ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
+            if not r.item then return end
+            local _, link = getItemDisplay(r.item)
+            if not link then return end
+            -- Shift: Chatlink, Strg: Anprobe (wie bei Items im Spiel)
+            if HandleModifiedItemClick then
+                HandleModifiedItemClick(link)
+            elseif IsModifiedClick and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
+                ChatEdit_InsertLink(link)
             end
         end)
         self.itemPool[i] = row

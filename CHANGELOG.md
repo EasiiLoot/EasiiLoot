@@ -2,6 +2,12 @@
 
 Each `## vX.Y.Z` section is uploaded as the changelog of that version on CurseForge, so keep the heading format.
 
+## v1.0.4
+
+### New
+- **Ctrl-click** an item in any list to try it on in the dressing room. **Shift-click** still links it in chat.
+- After an update, EasiiLoot tells you once in chat what is new.
+
 ## v1.0.3
 
 ### Fixed
