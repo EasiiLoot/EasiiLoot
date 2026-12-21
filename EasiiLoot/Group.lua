@@ -134,16 +134,59 @@ local function requestFromGroup()
 end
 EL.RequestGroupData = requestFromGroup
 
+------------------------------------------------------------------------
+-- Versions-Check: "V|1.0.4" an Gruppe und Gilde. Hat jemand eine neuere
+-- Version, kommt einmal pro Sitzung ein Hinweis im Chat.
+------------------------------------------------------------------------
+local function myVersion()
+    return C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON_NAME or "EasiiLoot", "Version")
+end
+local function parseVersion(v)
+    if type(v) ~= "string" then return nil end
+    local a, b, c = v:match("^(%d+)%.(%d+)%.?(%d*)")
+    if not a then return nil end
+    return tonumber(a) * 1000000 + tonumber(b) * 1000 + (tonumber(c) or 0)
+end
+EL.ParseVersion = parseVersion
+local outdatedWarned = false
+local lastVersionSend = {}
+local function sendVersion(chan)
+    local v = myVersion()
+    if not v or not chan or not canSend() then return end
+    local now = GetTime and GetTime() or 0
+    if lastVersionSend[chan] and now - lastVersionSend[chan] < 60 then return end
+    lastVersionSend[chan] = now
+    pcall(C_ChatInfo.SendAddonMessage, PREFIX, "V|" .. v, chan)
+end
+EL.SendVersion = sendVersion
+local function onVersion(theirs, chan)
+    local mine = parseVersion(myVersion())
+    local other = parseVersion(theirs)
+    if not mine or not other then return end
+    if other > mine and not outdatedWarned then
+        outdatedWarned = true
+        local L = ns.L
+        print("|c" .. (ns.accentHex or "ffe6384a") .. "EasiiLoot|r: " .. L.OUTDATED:format(myVersion(), theirs))
+    elseif other < mine and chan then
+        -- Der andere ist veraltet: ihm unsere Version schicken, damit er den Hinweis bekommt
+        if C_Timer then C_Timer.After(1 + math.random() * 3, function() sendVersion(chan) end) end
+    end
+end
+EL.OnVersionMessage = onVersion
+
 local function parseMap(body, into)
     for id, v in body:gmatch("(%d+):(%d+)") do into[tonumber(id)] = tonumber(v) / 100 end
 end
 
-local function onAddonMessage(prefix, msg, _, sender)
+local function onAddonMessage(prefix, msg, chan, sender)
     if prefix ~= PREFIX or isSecret(msg) or isSecret(sender) then return end
     local name = shortName(sender)
     if not name or name == (UnitName and UnitName("player")) then return end
     local kind, body = msg:match("^(%a)|?(.*)$")
-    if kind == "Q" then
+    if kind == "V" then
+        local c = (chan == "GUILD" or chan == "PARTY" or chan == "RAID" or chan == "INSTANCE_CHAT") and chan or nil
+        onVersion(body, c)
+    elseif kind == "Q" then
         EL:ShareWithGroup(1 + math.random())
     elseif kind == "H" then
         local proto, spec, class, t, keyMap, keyLevel = strsplit("|", body)
@@ -219,6 +262,12 @@ if CreateFrame then
             lastKey = k
         else
             local grouped = groupChannel() ~= nil
+            if event == "PLAYER_ENTERING_WORLD" and C_Timer then
+                C_Timer.After(15, function()
+                    if IsInGuild and IsInGuild() then sendVersion("GUILD") end
+                end)
+            end
+            if grouped and C_Timer then C_Timer.After(5, function() sendVersion(groupChannel()) end) end
             if grouped then
                 -- Daten von Leuten, die nicht mehr in der Gruppe sind, entfernen
                 local present = {}
