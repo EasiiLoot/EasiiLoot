@@ -4,10 +4,7 @@ Each `## vX.Y.Z` section is uploaded as the changelog of that version on CurseFo
 
 ## v1.0.4
 
-### New
-- **Ctrl-click** an item in any list to try it on in the dressing room. **Shift-click** still links it in chat.
-- After an update, EasiiLoot tells you once in chat what is new.
-- **Version check:** if someone in your group or guild has a newer EasiiLoot, you get a notice in chat once per session.
+- Minor bug fixes.
 
 ## v1.0.3
 
