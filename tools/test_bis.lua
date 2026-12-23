@@ -79,22 +79,28 @@ payload = { ["262"] = { { itemId = 101, tier = 3, bonusIds = { 1, 2 } }, { itemI
 -- empty tab works and points to the right page
 EL:ShowUI("bis")
 eq(EL:GetBiSURL(262), "https://keystoneloot.io/en/classes/shaman/elemental", "url")
+eq(EL:GetBiSURL(262, "mythicplus"), "https://keystoneloot.io/en/classes/shaman/elemental/mythic-plus", "M+ url")
 eq(EL:GetBiSURL(nil), "https://keystoneloot.io/en/classes", "url without spec")
+
+-- prototype data with a single list per spec moves to "overall"
+EL.db.bis = { [262] = { updated = 1, items = {} } }
+EL:MigrateBiS()
+eq(EL.db.bis[262].overall.updated, 1, "migrated")
 
 local ok, msg = EL:Import(STR)
 assert(ok, msg)
-eq(msg, L.BIS_IMPORT_OK:format(5, "Elemental Shaman"), "message")
+eq(msg, L.BIS_IMPORT_OK:format("Overall", 5, "Elemental Shaman"), "message")
 eq(next(EL.db.profiles), nil, "sim profiles untouched")
 
 -- journal open / still loading: no wrong claim about the source
 open = true
-local rows, state = EL:GetBiSRows(262)
+local rows, state = EL:GetBiSRows(262, "overall")
 eq(state, "partial", "journal open") eq(rows[1].source, nil, "no source claim")
 open, ready = false, false
-rows, state = EL:GetBiSRows(262)
+rows, state = EL:GetBiSRows(262, "overall")
 eq(state, "loading", "loading") eq(tier, 1, "tier restored")
 ready = true
-rows, state = EL:GetBiSRows(262)
+rows, state = EL:GetBiSRows(262, "overall")
 eq(state, nil, "loaded") eq(#rows, 4, "rows without transmog and catalyst sources")
 eq(rows[1].itemId, 102, "head first") eq(rows[1].owned, 320, "owned")
 eq(rows[2].itemId, 103, "chest") eq(rows[2].source, "Catalyst from Item104 · Boss21 · Instance1400", "catalyst")
@@ -102,13 +108,50 @@ eq(rows[3].itemId, 101, "BiS ring before must-have ring") eq(rows[3].source, "In
 eq(rows[4].tier, 2, "default tier")
 
 -- markers follow the active spec
-eq(EL:GetBiSTooltip(101), "BiS for Elemental Shaman", "tooltip")
+local star = EL.BIS_STAR .. " "
+local text, info = EL:GetBiSTooltip(101)
+eq(text, star .. "BiS for Elemental Shaman (Overall)", "tooltip") eq(info, L.BIS_TT_NO_SIM, "never simmed")
+eq(select(2, EL:GetBiSTooltip(102)), L.TT_OWNED:format(320), "owned beats sim note")
+EL.db.profiles.x = { name = "Testchar", realm = "Testrealm", spec = "Elemental Shaman",
+    instances = { a = { kind = "dungeon", instanceId = 1304, items = {} } } }
+eq(select(2, EL:GetBiSTooltip(101)), L.BIS_TT_NO_UPGRADE, "simmed, no upgrade")
+eq(select(2, EL:GetBiSTooltip(101, true)), nil, "no note next to an upgrade value")
+EL.db.profiles.x.spec = "Restoration Shaman"
+eq(select(2, EL:GetBiSTooltip(101)), L.BIS_TT_NO_SIM, "sim of another spec")
+EL.db.profiles.x.spec = "Elemental Shaman"
+
+-- three lists: stored side by side, the preference decides, a missing list falls back
+payload = { ["262"] = { { itemId = 105, tier = 3 } } }
+assert(EL:Import(STR, "raid"))
+eq(#EL:GetBiSRows(262, "raid"), 1, "raid list") eq(#EL:GetBiSRows(262, "overall"), 4, "overall list kept")
+eq(EL:IsBiS(105), false, "overall preferred")
+EL.db.ui.bisView = "raid"
+eq(EL:IsBiS(105), true, "raid preferred") eq(EL:IsBiS(101), false, "raid preferred, overall item")
+EL.db.ui.bisView = "mythicplus"
+eq(select(2, EL:GetBiSTier(101)), "overall", "fallback names its list")
+EL.db.ui.bisView = nil
+eq(EL:GetBiSTooltip(103) ~= nil, true, "second BiS item")
 eq(EL:GetBiSTooltip(105), nil, "no BiS claim for lower tiers")
 spec = 264
 eq(EL:GetBiSTooltip(101), nil, "other spec")
 spec = 262
 
--- every tab still draws
+-- every tab still draws, with a BiS upgrade in an open dungeon and a BiS string in the import preview
+EL.db.profiles.x.instances.a = EL:FinalizeInstance({ kind = "dungeon", instanceId = 1304, difficulty = "", items = { { itemId = 101, dps = 10, pct = 1 } } }, 1000)
+EL:InvalidateIndex()
+EL:ShowUI("dungeon")
+local dp = EL.UI.frame.panels.dungeon
+dp.headerPool[1].onOnClick(dp.headerPool[1])
+eq(dp.itemPool[1].bis:IsShown(), true, "BiS row highlighted")
+assert(dp.headerPool[1].diff:GetText():find("1 BiS", 1, true), "BiS count in header")
+local after
+C_Timer.After = function(_, f) after = f end
+local ip = EL.UI.frame.panels.import
+ip.edit:SetText(STR .. (" "):rep(200))
+ip.edit.onOnTextChanged(ip.edit, true)
+after()
+assert(ip.pending, "preview")
+C_Timer.After = function() end
 for _, t in ipairs({ "bis", "import", "dungeon", "raid", "bonus", "plan", "group", "settings" }) do EL:ShowUI(t) end
 
 -- errors, wipe

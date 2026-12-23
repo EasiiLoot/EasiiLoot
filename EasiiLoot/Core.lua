@@ -187,6 +187,7 @@ function EL:InitDB()
     self:ApplyTheme(db.ui.theme)
     _G.EasiiLootDB = db
     self.db = db
+    if self.MigrateBiS then self:MigrateBiS() end
     -- Einträge, die ein externes Tool (Companion-App) geschrieben hat, normalisieren
     for _, profile in pairs(db.profiles) do
         profile.instances = profile.instances or {}
@@ -515,10 +516,11 @@ function EL:DecodeImportString(text)
 end
 
 -- Importiert einen String. Rückgabe: true, Zusammenfassung | false, Fehler
-function EL:Import(text)
+-- bisView: nur für BiS-Strings, "overall" | "mythicplus" | "raid"
+function EL:Import(text, bisView)
     local data, err = self:DecodeImportString(text)
     if not data then return false, err end
-    if data.bis then return self:ImportBiS(data.bis) end
+    if data.bis then return self:ImportBiS(data.bis, bisView) end
 
     local char = type(data.character) == "table" and data.character or {}
     local pName, pRealm = self:GetPlayerKey()

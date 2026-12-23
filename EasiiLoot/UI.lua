@@ -509,6 +509,30 @@ local function DiscordField(parent, width, getURL)
     return box
 end
 
+-- Drei Knöpfe Gesamt / M+ / Raid; get liefert die Auswahl, set übernimmt sie
+local function ViewButtons(parent, w, h, get, set)
+    local box = CreateFrame("Frame", nil, parent)
+    box:SetSize(#EL.BIS_VIEWS * (w + 6) - 6, h)
+    local buttons = {}
+    function box:Update()
+        for _, b in ipairs(buttons) do
+            b.active = b.key == get()
+            local c = b.active and T.accent or T.textDim
+            b.text:SetTextColor(c[1], c[2], c[3])
+            b.border:SetColor(b.active and T.accent or T.border)
+        end
+    end
+    for i, v in ipairs(EL.BIS_VIEWS) do
+        local b = FlatButton(box, "", w, h)
+        b.key = v.key
+        b:SetPoint("LEFT", (i - 1) * (w + 6), 0)
+        LT(b.text, function() return L[v.label] end)
+        b:SetScript("OnClick", function() set(v.key) box:Update() end)
+        buttons[i] = b
+    end
+    return box
+end
+
 ------------------------------------------------------------------------
 -- Import-Seite
 ------------------------------------------------------------------------
@@ -564,6 +588,12 @@ local function CreateImportPanel(parent)
     pvHint:SetPoint("RIGHT", 0, 0)
     pvHint:SetWordWrap(true)
 
+    -- BiS-String: Der Spieler wählt, welche der drei Listen er kopiert hat
+    local bisViews = ViewButtons(preview, 80, 22, function() return UI:GetBiSView() end,
+        function(v) UI.bisView = v end)
+    bisViews:SetPoint("TOPLEFT", pvDetails, "BOTTOMLEFT", 0, -7)
+    bisViews:Hide()
+
     -- Raidbots-Link: Adresse der data.csv zum Kopieren anbieten
     local linkURL = ""
     local linkField = DiscordField(preview, 420, function() return linkURL end)
@@ -584,6 +614,7 @@ local function CreateImportPanel(parent)
     local function setLinkMode(on)
         linkField:SetShown(on)
         linkHelp:SetShown(on)
+        bisViews:Hide()
         pvDetails:SetShown(not on)
         pvSnippet:SetShown(not on)
         pvHint:SetShown(not on)
@@ -621,7 +652,10 @@ local function CreateImportPanel(parent)
             pvTitle:SetTextColor(T.good[1], T.good[2], T.good[3])
             pvTitle:SetText(L.BIS_DETECTED)
             pvDetails:SetText(L.BIS_DETAILS:format(table.concat(names, ", "), n))
-            pvHint:SetText(L.STR_READY)
+            pvSnippet:Hide()
+            bisViews:Update()
+            bisViews:Show()
+            pvHint:SetText(L.BIS_WHICH)
         elseif data then
             local nR, nD = 0, 0
             for _, r in ipairs(data.reports) do
@@ -719,7 +753,7 @@ local function CreateImportPanel(parent)
     end
 
     importBtn:SetScript("OnClick", function()
-        local ok, msg = EL:Import(p.pending or edit:GetText())
+        local ok, msg = EL:Import(p.pending or edit:GetText(), UI:GetBiSView())
         setStatus(ok, msg)
         if ok then
             p:ClearInput()
@@ -1116,6 +1150,15 @@ local function CreateListPanel(parent, kind)
         row.hl = Fill(row, { 1, 1, 1, 0.05 }, "ARTWORK")
         row.hl:Hide()
         row.icon = row:CreateTexture(nil, "OVERLAY")
+        -- goldener Streifen + Schimmer für BiS-Items
+        row.bis = CreateFrame("Frame", nil, row)
+        row.bis:SetAllPoints()
+        local gold = Tex(row.bis, "ARTWORK", { 1, 0.82, 0, 1 })
+        gold:SetPoint("TOPLEFT")
+        gold:SetPoint("BOTTOMLEFT")
+        gold:SetWidth(3)
+        Fill(row.bis, { 1, 0.82, 0, 0.07 })
+        row.bis:Hide()
         row.icon:SetSize(ITEM_H - 6, ITEM_H - 6)
         row.icon:SetPoint("LEFT", 66, 0)
         row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -1144,6 +1187,8 @@ local function CreateListPanel(parent, kind)
             EL.suppressTooltip = false
             GameTooltip:AddLine(" ")
             local a = T.accent
+            local bis = EL:GetBiSTooltip(r.item.itemId, true)
+            if bis then GameTooltip:AddLine(bis, 1, 0.82, 0) end
             GameTooltip:AddDoubleLine(L.TT_UPGRADE,
                 string.format("+%s DPS (%s)", fmtNumber(r.item.dps), fmtPct(r.item.pct)), a[1], a[2], a[3], 1, 1, 1)
             if r.item.ilvl then
@@ -1213,7 +1258,9 @@ local function CreateListPanel(parent, kind)
             h.name:SetText(title)
             local nc = n > 0 and T.text or T.textDim
             h.name:SetTextColor(nc[1], nc[2], nc[3])
-            h.diff:SetText(sub or "")
+            local nBiS = 0
+            for _, it in ipairs(items) do if EL:IsBiS(it.itemId) then nBiS = nBiS + 1 end end
+            h.diff:SetText((sub or "") .. (nBiS > 0 and ("  " .. EL.BIS_STAR .. " |cffffd100" .. nBiS .. " BiS|r") or ""))
             h.bossIcon:SetShown(bossId ~= nil)
             if bossId then
                 setIcon(h.bossIcon, { boss = bossId })
@@ -1254,8 +1301,10 @@ local function CreateListPanel(parent, kind)
                     r.item = it
                     local name, _, quality, icon = getItemDisplay(it)
                     if not name then requestItem(it.itemId) end
+                    local isBiS = EL:IsBiS(it.itemId)
                     r.icon:SetTexture(icon)
-                    r.name:SetText((EL:GetBiSTier(it.itemId) == 3 and "|cffffd100BiS|r  " or "") .. (name or ("Item " .. it.itemId)))
+                    r.name:SetText((isBiS and (EL.BIS_STAR .. " |cffffd100BiS|r  ") or "") .. (name or ("Item " .. it.itemId)))
+                    r.bis:SetShown(isBiS)
                     local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
                     if color then
                         r.name:SetTextColor(color.r, color.g, color.b)
@@ -1358,6 +1407,9 @@ end
 -- BiS-Liste
 ------------------------------------------------------------------------
 
+-- Im Reiter gewählte Ansicht, anfangs die aus den Einstellungen
+function UI:GetBiSView() return self.bisView or EL:GetBiSPreference() end
+
 local function CreateBiSPanel(parent)
     local p = CreatePanel(parent)
     p.rows = {}
@@ -1366,7 +1418,7 @@ local function CreateBiSPanel(parent)
     -- Kopfzeile: Spec (bei mehreren Listen umschaltbar) und Fortschritt
     local specBtn = CreateFrame("Button", nil, p)
     specBtn:SetPoint("TOPLEFT", 0, 2)
-    specBtn:SetSize(300, 22)
+    specBtn:SetSize(220, 22)
     specBtn.icon = specBtn:CreateTexture(nil, "ARTWORK")
     specBtn.icon:SetSize(20, 20)
     specBtn.icon:SetPoint("LEFT", 0, 0)
@@ -1374,8 +1426,11 @@ local function CreateBiSPanel(parent)
     specBtn.text = Text(specBtn, 14, T.text)
     specBtn.text:SetPoint("LEFT", specBtn.icon, "RIGHT", 8, 0)
     local progress = Text(p, 12, T.textDim)
-    progress:SetPoint("TOPRIGHT", -30, -3)
+    progress:SetPoint("TOPRIGHT", -14, -3)
     progress:SetJustifyH("RIGHT")
+    local views = ViewButtons(p, 64, 22, function() return UI:GetBiSView() end,
+        function(v) UI.bisView = v p:Refresh() end)
+    views:SetPoint("TOPLEFT", 230, 2)
 
     local scroll, content = ScrollArea(p)
     scroll:SetPoint("TOPLEFT", 0, -28)
@@ -1486,7 +1541,9 @@ local function CreateBiSPanel(parent)
     function p:Refresh()
         for _, r in ipairs(self.rows) do r:Hide() end
         local specId = shownSpec()
-        local list = specId and EL.db.bis and EL.db.bis[specId]
+        local view = UI:GetBiSView()
+        local list = EL:GetBiSList(specId, view)
+        views:Update()
         local label, icon = L.NO_DATA, nil
         if specId then label, icon = EL:GetSpecLabel(specId) end
         specBtn.icon:SetTexture(icon or 134400)
@@ -1496,8 +1553,8 @@ local function CreateBiSPanel(parent)
         note:SetShown(list ~= nil)
         progress:SetText("")
         if not list then
-            emptyTitle:SetText(L.BIS_EMPTY:format(label))
-            url = EL:GetBiSURL(specId)
+            emptyTitle:SetText(L.BIS_EMPTY:format(EL:GetBiSViewLabel(view), label))
+            url = EL:GetBiSURL(specId, view)
             urlField.edit:SetText(url)
             urlField.edit:SetCursorPosition(0)
             content:SetHeight(1)
@@ -1505,7 +1562,7 @@ local function CreateBiSPanel(parent)
             return
         end
 
-        local rows, state = EL:GetBiSRows(specId)
+        local rows, state = EL:GetBiSRows(specId, view)
         local width = math.max(scroll:GetWidth(), 100)
         local y, have, total = 0, 0, 0
         for i, e in ipairs(rows) do
@@ -2077,6 +2134,14 @@ local function CreateSettingsPanel(parent)
     toggle("OPT_OWNED", "SET_OWNED_DESC", function() return ui().hideOwned == true end,
         function(v) ui().hideOwned = v end)
 
+    local bisRow = rowFrame("SET_BIS", "SET_BIS_DESC")
+    local bisButtons = ViewButtons(bisRow, 64, 24, function() return EL:GetBiSPreference() end,
+        function(v) ui().bisView = v UI.bisView = nil end)
+    bisButtons:SetPoint("RIGHT", -14, 0)
+    bisRow.desc:SetPoint("RIGHT", bisButtons, "LEFT", -10, 0)
+    function bisRow:Update() bisButtons:Update() end
+    widgets[#widgets + 1] = bisRow
+
     -- Daten & Gruppe ---------------------------------------------------
     section("SET_SEC_DATA")
     stepper("SET_STALE", "SET_STALE_DESC", { 3, 5, 7, 10, 14, 21 },
@@ -2261,6 +2326,7 @@ function EL:ShowUI(tab)
     if blockedByCombat() then return end
     if not self.db then self:InitDB() end
     local f = UI:Ensure()
+    if self.db.bis then self:PreloadBiSSources() end
     f:Show()
     if tab then UI:SelectTab(tab) end
 end

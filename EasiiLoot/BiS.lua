@@ -9,6 +9,14 @@ local ADDON_NAME, ns = ...
 local EL = ns.EL
 local L = ns.L
 
+-- Die drei Listen je Spec; page = Zusatz in der Adresse auf keystoneloot.io
+EL.BIS_VIEWS = {
+    { key = "overall",    label = "BIS_VIEW_OVERALL", page = "" },
+    { key = "mythicplus", label = "BIS_VIEW_MPLUS",   page = "/mythic-plus" },
+    { key = "raid",       label = "BIS_VIEW_RAID",    page = "/raid" },
+}
+EL.BIS_STAR = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:13:13:0:0|t"
+
 local TIER_BIS, TIER_TRANSMOG, TIER_CATALYST = 3, 4, 5
 local MYTHIC_RAID, NORMAL_RAID = 16, 14
 local MAX_TRIES = 10            -- so oft auf fehlende Journal-Daten warten
@@ -89,16 +97,19 @@ function EL:DecodeBiS(text)
     return { reports = {}, bis = bis }
 end
 
-function EL:ImportBiS(bis)
+-- Welche der drei Listen es ist, steht nicht im String: view kommt vom Spieler
+function EL:ImportBiS(bis, view)
+    view = view or self:GetBiSPreference()
     self.db.bis = self.db.bis or {}
     local names, n = {}, 0
     for specId, items in pairs(bis) do
-        self.db.bis[specId] = { updated = time and time() or 0, items = items }
+        self.db.bis[specId] = self.db.bis[specId] or {}
+        self.db.bis[specId][view] = { updated = time and time() or 0, items = items }
         names[#names + 1] = self:GetSpecLabel(specId)
         n = n + #items
     end
     table.sort(names)
-    return true, L.BIS_IMPORT_OK:format(n, table.concat(names, ", "))
+    return true, L.BIS_IMPORT_OK:format(self:GetBiSViewLabel(view), n, table.concat(names, ", "))
 end
 
 ------------------------------------------------------------------------
@@ -129,9 +140,48 @@ function EL:GetBiSSpecs()
     return list
 end
 
-function EL:GetBiSURL(specId)
+function EL:GetBiSURL(specId, view)
+    local suffix = ""
+    for _, v in ipairs(EL.BIS_VIEWS) do if v.key == view then suffix = v.page end end
     local page = specId and PAGES[specId]
-    return "https://keystoneloot.io/" .. (ns.lang == "de" and "de" or "en") .. "/classes" .. (page and ("/" .. page) or "")
+    return "https://keystoneloot.io/" .. (ns.lang == "de" and "de" or "en") .. "/classes" .. (page and ("/" .. page .. suffix) or "")
+end
+
+------------------------------------------------------------------------
+-- Listen je Ansicht
+------------------------------------------------------------------------
+
+-- Erster Stand des Prototyps kannte nur eine Liste je Spec
+function EL:MigrateBiS()
+    for specId, lists in pairs(self.db.bis or {}) do
+        if lists.items then self.db.bis[specId] = { overall = lists } end
+    end
+end
+
+function EL:GetBiSViewLabel(view)
+    for _, v in ipairs(EL.BIS_VIEWS) do if v.key == view then return L[v.label] end end
+    return ""
+end
+
+-- Einstellung: Diese Liste zählt für Markierungen und Tooltips
+function EL:GetBiSPreference()
+    return self.db and self.db.ui.bisView or "overall"
+end
+
+function EL:GetBiSList(specId, view)
+    local lists = specId and self.db and self.db.bis and self.db.bis[specId]
+    return lists and lists[view] or nil
+end
+
+-- Bevorzugte Liste; fehlt sie, die erste vorhandene. Rückgabe: Liste, Ansicht
+function EL:GetPreferredBiSList(specId)
+    local view = self:GetBiSPreference()
+    local list = self:GetBiSList(specId, view)
+    if list then return list, view end
+    for _, v in ipairs(EL.BIS_VIEWS) do
+        list = self:GetBiSList(specId, v.key)
+        if list then return list, v.key end
+    end
 end
 
 ------------------------------------------------------------------------
@@ -179,6 +229,21 @@ local function getSourceMap()
     return map, "loading"
 end
 
+-- Fundorte im Hintergrund laden, damit Tooltips nicht selbst das Journal lesen
+local preloading = false
+function EL:PreloadBiSSources()
+    if sourceMap or preloading or not C_Timer then return end
+    preloading = true
+    local tries = 0
+    local function step()
+        tries = tries + 1
+        local ok, _, state = pcall(getSourceMap)
+        if ok and state == "loading" and tries < MAX_TRIES then return C_Timer.After(0.5, step) end
+        preloading = false
+    end
+    C_Timer.After(0, step)
+end
+
 function EL:FormatSource(src)
     if not src then return nil end
     local where = self:GetInstanceName({ instanceId = src.instanceId, name = src.name })
@@ -210,8 +275,8 @@ end
 
 -- Rückgabe: rows, "loading" | "partial" | nil
 -- row = { itemId, bonusIds, tier, order, slot, source, owned (Itemlevel), upgrade (Sim-Eintrag) }
-function EL:GetBiSRows(specId)
-    local list = self.db and self.db.bis and self.db.bis[specId]
+function EL:GetBiSRows(specId, view)
+    local list = self:GetBiSList(specId, view)
     if not list then return {} end
     local map, state = getSourceMap()
     local ownSpec = specId == self:GetCurrentSpecId()
@@ -257,24 +322,43 @@ function EL:GetBiSRows(specId)
     return rows, state
 end
 
--- Steht das Item auf der BiS-Liste der aktuellen Spec? Rückgabe: Tier | nil
+-- Steht das Item auf der BiS-Liste der aktuellen Spec? Rückgabe: Tier, Ansicht | nil
 function EL:GetBiSTier(itemId)
-    local specId = self:GetCurrentSpecId()
-    local list = specId and self.db and self.db.bis and self.db.bis[specId]
-    if not list or not itemId then return nil end
+    if not itemId then return nil end
+    local list, view = self:GetPreferredBiSList(self:GetCurrentSpecId())
+    if not list then return nil end
     local best
     for _, it in ipairs(list.items) do
         if it.itemId == itemId then
-            if it.tier == TIER_BIS then return TIER_BIS end
+            if it.tier == TIER_BIS then return TIER_BIS, view end
             best = best or it.tier
         end
     end
-    return best
+    return best, best and view
 end
 
--- Zeile für Item-Tooltips
-function EL:GetBiSTooltip(itemId)
-    local tier = self:GetBiSTier(itemId)
+function EL:IsBiS(itemId) return self:GetBiSTier(itemId) == TIER_BIS end
+
+-- Zeilen für Item-Tooltips: Hinweis, Zusatz. Der Zusatz erklärt, warum kein Upgrade-Wert dabeisteht.
+function EL:GetBiSTooltip(itemId, hasUpgrade)
+    local tier, view = self:GetBiSTier(itemId)
     if tier ~= TIER_BIS and tier ~= TIER_CATALYST then return nil end
-    return (tier == TIER_BIS and L.BIS_TT or L.BIS_TT_CATALYST):format((self:GetSpecLabel(self:GetCurrentSpecId())))
+    local spec = self:GetSpecLabel(self:GetCurrentSpecId())
+    local text = (tier == TIER_BIS and L.BIS_TT or L.BIS_TT_CATALYST):format(spec, self:GetBiSViewLabel(view))
+    text = EL.BIS_STAR .. " " .. text
+    if hasUpgrade then return text end
+
+    local have = self:GetOwnedItems()[itemId]
+    if have then return text, L.TT_OWNED:format(have) end
+    -- "Kein Upgrade" nur behaupten, wenn der Fundort wirklich mit dieser Spec gesimmt wurde
+    if not sourceMap then self:PreloadBiSSources() end
+    local src = sourceMap and sourceMap[itemId]
+    local profile = self:GetActiveProfile()
+    local cur = self.CurrentSpecName()
+    if src and profile and cur and self.SpecMatches(profile.spec, cur) then
+        for _, inst in pairs(profile.instances or {}) do
+            if inst.kind ~= "bonus" and inst.instanceId == src.instanceId then return text, L.BIS_TT_NO_UPGRADE end
+        end
+    end
+    return text, L.BIS_TT_NO_SIM
 end

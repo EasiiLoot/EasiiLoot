@@ -87,11 +87,13 @@ local function addTooltipLines(tt, itemId, link)
     if not itemId or isSecret(itemId) then return end
     local ilvl = itemLevelOf(link)
     local e, list = EL:FindUpgrade(itemId, ilvl)
-    local bis = EL:GetBiSTooltip(itemId)
+    local bis, bisInfo = nil, nil
+    if EL.GetBiSTooltip then bis, bisInfo = EL:GetBiSTooltip(itemId, e ~= nil) end
     if not e then
         if bis then
             tt:AddLine(" ")
             tt:AddLine("|c" .. ns.accentHex .. "EasiiLoot|r  " .. bis, 1, 0.82, 0)
+            if bisInfo then tt:AddLine(bisInfo, 0.6, 0.6, 0.63) end
         end
         return
     end
@@ -267,7 +269,7 @@ RefreshPopup = function()
         if e and i <= n then
             local icon = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(e.itemId)
             r.icon:SetTexture(icon or 134400)
-            r.item:SetText(e.link or ("item " .. e.itemId))
+            r.item:SetText((EL:IsBiS(e.itemId) and (EL.BIS_STAR .. " ") or "") .. (e.link or ("item " .. e.itemId)))
             local who = e.self and ("|cff73d973" .. L.LOOT_SELF_SHORT .. "|r") or ("|cffffffff" .. e.short .. "|r")
             r.info:SetText(who .. "   ·   |c" .. ns.accentHex .. fmtPct(e.pct) .. "|r"
                 .. (e.asked and ("   ·   " .. L.LOOT_ASKED) or ""))

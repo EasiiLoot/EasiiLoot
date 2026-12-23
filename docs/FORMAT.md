@@ -126,4 +126,4 @@ The teleport spell for each dungeon is mapped in `EasiiLoot/UI.lua` -> `PORTS` (
 
 The import field also accepts `KeystoneLoot:v3,<Base64( zlib( JSON ) )>`, the format documented at <https://keystoneloot.io/en/developers>. The JSON maps specialization IDs to entries with `itemId`, `tier` and `bonusIds`; gems and enchants are ignored, transmog entries (tier 4) are skipped. Slot and source come from the game client.
 
-Stored account-wide in `EasiiLootDB.bis[specId] = { updated, items = { { itemId, tier, bonusIds } } }`. A new import replaces the list of that spec. The repository and the addon contain no BiS data.
+Stored account-wide in `EasiiLootDB.bis[specId][view] = { updated, items = { { itemId, tier, bonusIds } } }` with `view` = `overall`, `mythicplus` or `raid`. The string does not say which view it is, so the player picks it in the import preview. A new import replaces that one list. `EasiiLootDB.ui.bisView` holds the preferred view. The repository and the addon contain no BiS data.
