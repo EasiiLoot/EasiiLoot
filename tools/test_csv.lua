@@ -91,4 +91,21 @@ eq(select(2, EL:Import("1296/1/raid-heroic/1/1,1001")), ns.L.CSV_NO_BASE, "no ba
 eq(EL.IsRaidbotsCSV("name,dps_mean\nTestchar,1000"), false, "header only")
 -- spreadsheet round trip
 assert(EL:Import("name\tdps_mean\nTestchar\t1000\n1296/2639/raid-mythic/1001/690/0/head///\t1010\n"))
+
+-- item level -> bonus IDs
+local savedItem, base, bad = C_Item, 219, nil
+C_Item = { GetDetailedItemLevelInfo = function(link)
+    local b = tonumber(link:match("::1:(%d+)$"))
+    if not b then return base end
+    if b == bad then return base end
+    return ({ [13836] = 318 })[b] or (b >= 1372 and b <= 1672 and base + b - 1472) or base
+end }
+eq(EL.BonusForIlvl(1, 318)[2], 13836, "fixed bonus")
+eq(EL.BonusForIlvl(1, 350)[2], 1472 + 131, "unknown level uses the offset")
+bad = 13836 eq(EL.BonusForIlvl(1, 318)[2], 1472 + 99, "fixed bonus without effect") bad = nil
+eq(EL.BonusForIlvl(1, 219), nil, "base level") eq(EL.BonusForIlvl(1, 700), nil, "out of range")
+eq(EL.BonusForIlvl(1, nil), nil, "no level")
+C_Item = { GetDetailedItemLevelInfo = function() end }
+eq(EL.BonusForIlvl(1, 318)[2], 13836, "item not cached yet")
+C_Item = savedItem
 print("ok")

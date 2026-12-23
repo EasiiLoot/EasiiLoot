@@ -215,6 +215,9 @@ local function buildItemString(it)
         for b in bonus:gmatch("%d+") do t[#t + 1] = b end
         bonus = t
     end
+    if (type(bonus) ~= "table" or #bonus == 0) and EL.BonusForIlvl then
+        bonus = EL.BonusForIlvl(it.itemId, it.ilvl)
+    end
     if type(bonus) == "table" and #bonus > 0 then
         return string.format("item:%d%s%d:%s", it.itemId, string.rep(":", 12), #bonus, table.concat(bonus, ":"))
     end
