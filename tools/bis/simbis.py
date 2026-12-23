@@ -303,6 +303,12 @@ def log(*a):
     print(*a, flush=True)
 
 
+# Many items are equally good within the accuracy of the simulation. The search
+# only swaps an item for one that is better by more than this (0.15 %), else
+# every round would pick another random one of them.
+MARGIN = 0.0015
+
+
 def search(sim, pool, coarse, fine, rounds=4):
     craft = [s for s in CRAFT_SLOTS if any(c.embellished for c in pool.get(s, []))]
     drops = {s: [c for c in cands if not c.embellished] for s, cands in pool.items()}
@@ -316,26 +322,35 @@ def search(sim, pool, coarse, fine, rounds=4):
     ranking = {}
 
     seen = {}        # slot -> {item keys: score} of the last round
+    held = {}        # slot -> item keys chosen in the last round
 
     def rank(slot, sets):
         """First round: coarse pass over everything. Later rounds: only what was
-        less than 1.5 % behind, with a fine pass over what is still close."""
+        less than 1.5 % behind, with a fine pass over what is still close. The
+        chosen one comes first: the last choice, unless another beats it clearly."""
         def sig(x):
             return tuple((k, c and c.key) for k, c in x.items())
         old = seen.get(slot)
         if old:
             top = max(old.values())
-            sets = [x for x in sets if old.get(sig(x), top) >= top - 0.015]
+            sets = [x for x in sets if old.get(sig(x), top) >= top - 0.015 or sig(x) == held[slot]]
         named = {"s%d" % n: x for n, x in enumerate(sets)}
+        last = next((n for n in named if sig(named[n]) == held.get(slot)), None)
         score = sim.run(gear, named, coarse)
         cut = max(score.values()) - 0.006
         close = sorted((n for n in named if score[n] >= cut), key=lambda n: -score[n])[:6]
+        if last and last not in close:
+            close.append(last)
         if old and len(close) > 1:
             fineres = sim.run(gear, {n: named[n] for n in close}, fine)
             rest = min(fineres.values())
             score = {n: fineres[n] if n in fineres else min(score[n], rest - 1e-6) for n in named}
         seen[slot] = {sig(named[n]): score[n] for n in named}
         order = sorted(named, key=lambda n: -score[n])
+        if last and score[last] >= score[order[0]] - MARGIN:
+            order.remove(last)
+            order.insert(0, last)
+        held[slot] = sig(named[order[0]])
         return [(named[n], score[n]) for n in order]
 
     def pick(slot, sets):
@@ -414,8 +429,8 @@ def main():
             own = gear.get(slot)
             if slot in CRAFT_SLOTS and own and not own.embellished and x[slot].embellished:
                 continue        # would be a third embellishment
-            out.append(dict(items=[show(c) for c in x.values() if c], loss=round((score - v) * 100, 2)))
-        return out[:8]
+            out.append(dict(items=[show(c) for c in x.values() if c], loss=round(max(0, score - v) * 100, 2)))
+        return sorted(out, key=lambda x: x["loss"])[:8]
     result = dict(spec=SPECS[o.spec][0], view=o.view, sims=sim.count, seconds=round(time.time() - sim.started),
                   gear={s: show(c) for s, c in gear.items()},
                   ranking={s: losses(s, r) for s, r in ranking.items()})

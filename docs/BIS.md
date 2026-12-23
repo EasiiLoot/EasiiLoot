@@ -15,7 +15,7 @@
 - Items count fully upgraded: 334, neck, trinkets and weapons 341, The Coiled Altar and Ula'tek 344, crafted 331 or 337.
 - Head, shoulders, chest, hands and legs are always the class set. The tool compares which item to convert at the Catalyst, since the set piece keeps its stats.
 - At most two crafted items with an embellishment: Arcanoweave Lining on armor, Hunter's Ritual Stone on weapons and off-hands. Other embellishments are not compared.
-- One slot after another is optimised until nothing changes, rings and trinkets as pairs. The first round sorts out weak items, the later ones simulate the six closest again with 0.1 % error (dungeons 0.17 %). Items up to 0.3 % behind are listed as "nearly as good".
+- One slot after another is optimised until nothing changes, rings and trinkets as pairs. The first round sorts out weak items, the later ones simulate the six closest again with 0.1 % error (dungeons 0.17 %). After the first round an item is only replaced by one that is more than 0.15 % better, because many items are equal within the accuracy. Items up to 0.3 % behind are listed as "nearly as good".
 - Trash drops with random stats are left out, nobody can farm them deliberately.
 - Tanks are ranked by damage, not by survival.
 

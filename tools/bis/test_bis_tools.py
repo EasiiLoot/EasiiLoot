@@ -101,6 +101,22 @@ class Search(unittest.TestCase):
         self.assertEqual(gear["main_hand"].key, "staff1")
         self.assertNotIn("off_hand", gear)
 
+    def test_equal_items_do_not_flip(self):
+        """Items that differ by less than the noise keep their place."""
+        rnd, lines = random.Random(2), []
+
+        class Noisy(FakeSim):
+            def run(self, gear, sets, error):
+                return {n: v + rnd.uniform(-0.0004, 0.0004) for n, v in super().run(gear, sets, error).items()}
+        pool = {s: [simbis.Cand("%s%d" % (s, i), dict(id=1, name=s), 334, "", "", False) for i in range(6)]
+                for s in ("neck", "main_hand", "finger", "trinket", "head")}
+        value = {c.key: 0.0 for cands in pool.values() for c in cands}
+        value["neck3"] = 0.01
+        simbis.log = lambda *a: lines.append(a[0])
+        gear, _ = simbis.search(Noisy(value), pool, "1", "1")
+        self.assertEqual(gear["neck"].key, "neck3")
+        self.assertTrue([x for x in lines if x.startswith("round")][-1].endswith("stable"))
+
     def test_pools_of_all_specs(self):
         """Needs the item data of a SimulationCraft checkout: SIMC=<path>."""
         if not os.environ.get("SIMC"):
