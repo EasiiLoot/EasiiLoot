@@ -5,7 +5,8 @@
 
 Entry in the Lua file: { item id, item level, id of the item to convert at the
 Catalyst (0 = none), gap }. gap: nil = best in slot, otherwise an alternative;
-simulated lists give the loss in percent, guide lists give -1.
+simulated lists give the loss in percent, guide lists give -1. A fifth field
+holds the two secondary stats of a crafted item, e.g. "32/36" = crit and haste.
 """
 import argparse
 import glob
@@ -113,7 +114,8 @@ def simulated(folder):
         data = json.load(open(path))
         entries, best = [], {(g["id"], (g["base"] or {}).get("id", 0)) for g in data["gear"].values()}
         for g in data["gear"].values():
-            entries.append((g["id"], g["ilvl"], (g["base"] or {}).get("id", 0), None))
+            stats = g["key"].split(":")[1] if ":" in g["key"] else None
+            entries.append((g["id"], g["ilvl"], (g["base"] or {}).get("id", 0), None) + ((stats,) if stats else ()))
         seen = set(best)
         for slot, ranking in data["ranking"].items():
             if slot == "craft":
@@ -121,6 +123,8 @@ def simulated(folder):
             for row in ranking:
                 if row["loss"] > MAX_GAP:
                     break
+                if row["loss"] <= 0:
+                    row["loss"] = 0.01
                 for i in row["items"]:
                     key = (i["id"], (i["base"] or {}).get("id", 0))
                     if key not in seen:
@@ -141,7 +145,8 @@ def lua(specs, now):
                 continue
             rows.append('            %s = { kind = "%s",' % (view, data["kind"]))
             for e in data["entries"]:
-                rows.append("                { %d, %d, %d%s }," % (e[0], e[1], e[2], "" if e[3] is None else ", %g" % e[3]))
+                gap = ", nil" if len(e) > 4 and e[3] is None else "" if e[3] is None else ", %g" % e[3]
+                rows.append("                { %d, %d, %d%s%s }," % (e[0], e[1], e[2], gap, ', "%s"' % e[4] if len(e) > 4 else ""))
             rows.append("            },")
         rows.append("        },")
     return "\n".join(rows + ["    },", "}", ""])

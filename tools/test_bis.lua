@@ -75,7 +75,7 @@ local function eq(a, b, what) if a ~= b then error(("%s: got %s, want %s"):forma
 local now = os.time()
 ns.BISDATA = { generated = now, specs = { [262] = {
     overall = { kind = "sim", { 101, 334, 0 }, { 102, 334, 0 }, { 103, 344, 104 }, { 105, 331, 0, 0.12 }, { 103, 334, 106, 0.2 } },
-    raid = { kind = "sim", { 105, 334, 0 } },
+    raid = { kind = "sim", { 105, 334, 0, nil, "32/36" } },
 }, [264] = { overall = { kind = "guide", { 102, 334, 0 }, { 101, 334, 0, -1 } } } } }
 
 -- journal open / still loading: no wrong claim about the source
@@ -109,6 +109,8 @@ eq(select(2, EL:GetBiSTooltip(101)), L.BIS_TT_NO_SIM, "sim of another spec")
 EL.db.profiles.x.spec = "Elemental Shaman"
 
 -- three lists: stored side by side, the preference decides, a missing list falls back
+ITEM_MOD_CRIT_RATING_SHORT, ITEM_MOD_HASTE_RATING_SHORT = "Crit", "Haste"
+eq(EL:GetBiSRows(262, "raid")[1].source, "Crafted with Crit + Haste", "crafted stats")
 eq(#EL:GetBiSRows(262, "raid"), 1, "raid list") eq(EL:GetBiSList(262, "mythicplus"), nil, "no M+ list")
 eq(EL:IsBiS(105), false, "overall preferred")
 EL.db.ui.bisView = "raid"

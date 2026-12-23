@@ -85,7 +85,7 @@ end
 local OLD_AFTER = 30 * 86400    -- ab dann weist der Reiter auf ein Update hin
 local builtin                   -- [specId][view] = { updated, kind, items }
 
--- Eintrag in BiSData.lua: { Item, Itemstufe, Ausgangsitem für den Katalysator, Abstand }
+-- Eintrag in BiSData.lua: { Item, Itemstufe, Ausgangsitem für den Katalysator, Abstand, Werte bei Hergestelltem }
 local function builtinLists()
     if builtin then return builtin end
     builtin = {}
@@ -100,6 +100,7 @@ local function builtinLists()
                     from = (e[3] or 0) > 0 and e[3] or nil,
                     tier = e[4] and TIER_ALT or TIER_BIS,
                     gap = e[4] and e[4] >= 0 and e[4] or nil,
+                    stats = e[5],
                 }
             end
             builtin[specId][view] = { updated = data.generated or 0, kind = raw.kind, items = items }
@@ -212,6 +213,16 @@ local function instantInfo(itemId)
     return equipLoc
 end
 
+local STAT_NAMES = { ["32"] = "ITEM_MOD_CRIT_RATING_SHORT", ["36"] = "ITEM_MOD_HASTE_RATING_SHORT",
+    ["49"] = "ITEM_MOD_MASTERY_RATING_SHORT", ["40"] = "ITEM_MOD_VERSATILITY" }
+
+-- "32/36" -> "Hergestellt mit Kritischer Trefferwert + Tempo"
+local function craftedText(stats)
+    local names = {}
+    for id in stats:gmatch("%d+") do names[#names + 1] = _G[STAT_NAMES[id] or ""] or id end
+    return L.BIS_CRAFTED:format(table.concat(names, " + "))
+end
+
 local function isSetItem(itemId)
     if not (C_Item and C_Item.GetItemInfo) then return false end
     return (select(16, C_Item.GetItemInfo(itemId))) ~= nil
@@ -242,6 +253,8 @@ function EL:GetBiSRows(specId, view)
         if it.from then
             local name = C_Item and C_Item.GetItemInfo and C_Item.GetItemInfo(it.from)
             source = L.BIS_CATALYST:format(name or ("Item " .. it.from)) .. (source and (" · " .. source) or "")
+        elseif it.stats then
+            source = craftedText(it.stats)
         elseif not source and not state then
             source = isSetItem(it.itemId) and L.BIS_SET or L.BIS_OTHER
         end

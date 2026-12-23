@@ -262,11 +262,13 @@ class Sim:
         """sets: name -> {slot: cand}. Returns name -> score (1 = equal to gear)."""
         total = {n: 0.0 for n in sets}
         for style in self.styles:
+            # Dungeon fights vary far more, the same error would take 20 times as long
+            err = float(error) * (1.7 if style == "DungeonSlice" else 1)
             lines = [self.profile]
             if style in self.talents:
                 lines.append("talents=" + self.talents[style])
             lines += [self.line(s, c) for s, c in gear.items()]
-            lines += ["fight_style=" + style, "target_error=%s" % error, "iterations=100000",
+            lines += ["fight_style=" + style, "target_error=%.3g" % err, "iterations=100000",
                       "threads=%d" % self.threads, "profileset_work_threads=1"]
             for name, change in sets.items():
                 lines += ['profileset."%s"+=%s' % (name, self.line(s, c)) for s, c in change.items()]
@@ -303,23 +305,33 @@ def search(sim, pool, coarse, fine, rounds=4):
     gear.update(max(pairs, key=lambda x: sum(c.ilvl for c in x.values())))
     ranking = {}
 
-    def rank(sets):
-        """Coarse pass over everything, then a fine pass over what is close."""
+    seen = {}        # slot -> {item keys: score} of the last round
+
+    def rank(slot, sets):
+        """First round: coarse pass over everything. Later rounds: only what was
+        less than 1.5 % behind, with a fine pass over what is still close."""
+        def sig(x):
+            return tuple((k, c and c.key) for k, c in x.items())
+        old = seen.get(slot)
+        if old:
+            top = max(old.values())
+            sets = [x for x in sets if old.get(sig(x), top) >= top - 0.015]
         named = {"s%d" % n: x for n, x in enumerate(sets)}
         score = sim.run(gear, named, coarse)
         cut = max(score.values()) - 0.006
-        close = sorted((n for n in named if score[n] >= cut), key=lambda n: -score[n])[:8]
-        if len(close) > 1:
+        close = sorted((n for n in named if score[n] >= cut), key=lambda n: -score[n])[:6]
+        if old and len(close) > 1:
             fineres = sim.run(gear, {n: named[n] for n in close}, fine)
             rest = min(fineres.values())
             score = {n: fineres[n] if n in fineres else min(score[n], rest - 1e-6) for n in named}
+        seen[slot] = {sig(named[n]): score[n] for n in named}
         order = sorted(named, key=lambda n: -score[n])
         return [(named[n], score[n]) for n in order]
 
     def pick(slot, sets):
         if len(sets) < 2:
             return False
-        res = ranking[slot] = rank(sets)
+        res = ranking[slot] = rank(slot, sets)
         new = {k: c for k, c in res[0][0].items()}
         differs = any((gear.get(k) and gear[k].key) != (c and c.key) for k, c in new.items())
         gear.update(new)
@@ -342,8 +354,9 @@ def search(sim, pool, coarse, fine, rounds=4):
             if s == "off_hand" and gear.get(s) is None:
                 gear.update(max(pairs, key=lambda x: sum(c.ilvl for c in x.values())))
             sets = [x for x in ({s: c} for c in pool[s]) if fits({**gear, **x})]
-            res = ranking[s] = rank(sets)
-            best[s] = tuple(next(x[s] for x, _ in res if x[s].embellished == e) for e in (True, False))
+            kinds = [rank((s, e), [x for x in sets if x[s].embellished == e]) for e in (True, False)]
+            best[s] = tuple(k[0][0][s] for k in kinds)
+            ranking[s] = sorted(kinds[0] + kinds[1], key=lambda x: -x[1])
         combos = [{s: best[s][0 if s in on else 1] for s in craft}
                   for n in (0, 1, 2) for on in itertools.combinations(craft, n)]
         changed |= pick("craft", combos)
@@ -355,7 +368,7 @@ def search(sim, pool, coarse, fine, rounds=4):
         for s, c in gear.items():
             if c:
                 log("   %-10s %s %s" % (s, c.key, (c.base or c.item)["name"]))
-        if not changed:
+        if number and not changed:
             break
     return {s: c for s, c in gear.items() if c}, ranking
 
@@ -382,10 +395,20 @@ def main():
     def show(c):
         return dict(id=c.item["id"], name=c.item["name"], ilvl=c.ilvl, source=c.source, key=c.key,
                     base=c.base and dict(id=c.base["id"], name=c.base["name"]))
+    def losses(slot, rows):
+        """Alternatives with their loss in percent compared to the chosen item."""
+        keys = {c.key for c in gear.values()}
+        score = next((v for x, v in rows if all(c is None or c.key in keys for c in x.values())), rows[0][1])
+        out = []
+        for x, v in rows:
+            own = gear.get(slot)
+            if slot in CRAFT_SLOTS and own and not own.embellished and x[slot].embellished:
+                continue        # would be a third embellishment
+            out.append(dict(items=[show(c) for c in x.values() if c], loss=round((score - v) * 100, 2)))
+        return out[:8]
     result = dict(spec=SPECS[o.spec][0], view=o.view, sims=sim.count, seconds=round(time.time() - sim.started),
                   gear={s: show(c) for s, c in gear.items()},
-                  ranking={s: [dict(items=[show(c) for c in x.values() if c], loss=round((r[0][1] - v) * 100, 2))
-                               for x, v in r[:8]] for s, r in ranking.items()})
+                  ranking={s: losses(s, r) for s, r in ranking.items()})
     json.dump(result, open(o.out, "w"), indent=1)
 
 
