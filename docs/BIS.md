@@ -1,40 +1,20 @@
 # BiS lists
 
-`EasiiLoot/BiSData.lua` holds three lists per specialization: overall, M+ (dungeon items only) and raid (raid items only). Crafted items count in all three.
+`EasiiLoot/BiSData.lua` holds three lists for each of the 40 specializations: overall, M+ (dungeon items only) and raid (raid items only). Crafted items count in all three.
 
-| Specs | How the list is made |
-|---|---|
-| 24 damage and 5 tank specs | Simulated with [SimulationCraft](https://github.com/simulationcraft/simc) by `tools/bis/simbis.py` |
-| 7 healer specs | Compiled from public class guides in `tools/bis/healers.txt`, because SimulationCraft does not simulate healing |
-| Balance, Devastation, Augmentation, Guardian | No list yet: SimulationCraft has no profile for them this season |
+The lists are compiled by hand from two public guides per spec: [Icy Veins](https://www.icy-veins.com/wow/) and [Method](https://www.method.gg/guides). Only the recommendation itself is used (which item in which slot), no text. The addon names both as the source.
 
-## Simulated lists
+## Rules
 
-- Starting point is SimulationCraft's own profile of the spec: talents, enchants, gems and consumables stay as they are. The M+ simulation uses a Mythic+ talent build from a public guide.
-- Fights last five minutes. Raid list: half one target (`Patchwerk`), half a boss with adds (`HecticAddCleave`). M+ list: `DungeonSlice`. Overall list: half raid, half dungeon. One target alone would favour stats that are worth little as soon as adds appear, for example haste for Beast Mastery.
+- If the guides disagree, the more recently updated one decides (`NEWEST` in `build_db.py`) and the other item is listed as an alternative.
+- For set pieces the list names the item to convert at the Catalyst, if a guide does. If only one guide names it, that one counts.
+- Not every Method guide has all three lists for this season. Those lists rest on Icy Veins alone. Outdated tables from an earlier season are left out.
 - Items count fully upgraded: 334, neck, trinkets and weapons 341, The Coiled Altar and Ula'tek 344, crafted 331 or 337.
-- Head, shoulders, chest, hands and legs are always the class set. The tool compares which item to convert at the Catalyst, since the set piece keeps its stats.
-- At most two crafted items with an embellishment: Arcanoweave Lining on armor, Hunter's Ritual Stone on weapons and off-hands. Other embellishments are not compared.
-- One slot after another is optimised until nothing changes, rings and trinkets as pairs. The first round sorts out weak items, the later ones simulate the six closest again with 0.1 % error (dungeons 0.17 %). After the first round an item is only replaced by one that is more than 0.15 % better, because many items are equal within the accuracy. Items up to 0.3 % behind are listed as "nearly as good".
-- Trash drops with random stats are left out, nobody can farm them deliberately.
-- Tanks are ranked by damage, not by survival.
 
-## Healer lists
+## Updating
 
-Two guides per spec: [Icy Veins](https://www.icy-veins.com/wow/) and [Method](https://www.method.gg/guides). Only the recommendation itself is used, no text. If they disagree, the more recently updated guide decides and the other item is listed as an alternative. The file is edited by hand after a new patch.
+1. Compare `tools/bis/guides.txt` with the guides and change what is different. The format is explained at the top of the file.
+2. `python3 tools/bis/build_db.py` writes `EasiiLoot/BiSData.lua`. Unknown item names, wrong slots and wrong armor types stop it.
+3. Tests: `python3 tools/bis/test_bis_tools.py`, `lua5.1 tools/test_bis.lua`.
 
-## Building the file
-
-```
-python3 tools/bis/simbis.py --simc <checkout with built engine/simc> --spec Hunter_Beast_Mastery \
-    --profile <checkout>/profiles/MID2/MID2_Hunter_Beast_Mastery.simc --view raid --out results/bm-raid.json
-python3 tools/bis/build_db.py --simc <checkout> --results results --out EasiiLoot/BiSData.lua
-```
-
-The workflow `BiS data` does the same on GitHub whenever `tools/bis/run.json` changes. That file names the specs to simulate and their Mythic+ talents. The result is an artifact, nothing is committed or released.
-
-SimulationCraft (GPL-3) is only run as a program. No code, profile or action list of it is part of this repository or the addon.
-
-`tools/bis/season.json` lists the items of the season by boss (from [Raidbots Static Data](https://www.raidbots.com/developers)). A new season needs a new file, new set piece IDs and new item levels in `simbis.py`.
-
-Tests: `python3 tools/bis/test_bis_tools.py`, `lua5.1 tools/test_bis.lua`.
+`tools/bis/season.json` lists the items of the season by boss (from [Raidbots Static Data](https://www.raidbots.com/developers)), the class sets and the item levels. A new season needs a new file and new `PLACES`.

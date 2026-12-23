@@ -1,162 +1,75 @@
 #!/usr/bin/env python3
-"""Tests without SimulationCraft: item pool rules, search and Lua output."""
-import json
+"""Tests for the BiS lists: reading the guides, merging two of them, Lua output."""
 import os
-import random
+import pathlib
 import tempfile
 import unittest
 
 import build_db
-import simbis
 
 
-def fake_items():
-    """Every season item as a mail piece of the right slot would be too much; a few are enough."""
-    def it(i, inv, cls=4, sub=0, stats=()):
-        return dict(id=i, name="Item %d" % i, inv=inv, cls=cls, sub=sub, stats=set(stats))
-    items = {i: it(i, 0) for v in simbis.SEASON["sources"].values() for i in v}
-    items.update({i: it(i, 0, sub=3) for i in simbis.SETS[3].values()})
-    items[268231] = it(268231, 3, sub=3, stats=(73, 49, 32))      # raid shoulders, The Coiled Altar
-    items[251131] = it(251131, 3, sub=3, stats=(73, 40, 32))      # dungeon shoulders
-    items[268246] = it(268246, 3, sub=2, stats=(73, 49, 32))      # leather, wrong armor
-    items[268207] = it(268207, 15, cls=2, sub=2, stats=(3, 32))   # bow
-    items[270175] = it(270175, 12, stats=(32,))                   # trinket for melee and hunters
-    items[270162] = it(270162, 12, stats=(5,))                    # healer trinket
-    items[244584] = it(244584, 9, sub=3, stats=(73, 24, 25))      # crafted bracers
-    return items
+def merged(text, first="IV", spec=253, view="overall"):
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "guides.txt")
+        pathlib.Path(path).write_text(text)
+        guides = build_db.read(path)[spec][view]
+    return build_db.merge([guides[g] for g in sorted(guides, key=lambda g: g != first)])
 
 
-class Pool(unittest.TestCase):
-    def pool(self, view):
-        return simbis.build_pool(fake_items(), "Hunter_Beast_Mastery", view)
+class Merge(unittest.TestCase):
+    def test_newer_guide_decides(self):
+        text = "253|overall|IV|neck=Aqirbane Reliquary\n253|overall|M|neck=Graft of the Domanaar\n"
+        self.assertEqual(merged(text), [(268265, 344, 0, False), (251234, 341, 0, True)])
+        self.assertEqual(merged(text, "M"), [(251234, 341, 0, False), (268265, 344, 0, True)])
 
-    def test_views_split_by_source(self):
-        keys = lambda v: {c.key for c in self.pool(v)["shoulders"]}
-        self.assertEqual(keys("raid"), {"268231", "token"})
-        self.assertEqual(keys("mythicplus"), {"251131"})
-        self.assertEqual(keys("overall"), {"268231", "251131", "token"})
+    def test_set_pieces(self):
+        # a boss names the item, a plain set piece takes it from the other guide
+        want = [(271490, 344, 268231, False)]
+        self.assertEqual(merged("253|overall|IV|shoulders=*@Coiled Altar\n"), want)
+        self.assertEqual(merged("253|overall|IV|shoulders=*\n253|overall|M|shoulders=*Soulslither Spaulders\n"), want)
+        self.assertEqual(merged("253|overall|IV|shoulders=*\n"), [(271490, 334, 0, False)])
 
-    def test_levels_and_catalyst(self):
-        c = next(c for c in self.pool("raid")["shoulders"] if c.key == "268231")
-        self.assertEqual((c.item["id"], c.ilvl, c.base["id"]), (271490, 344, 268231))
-        self.assertIn("redirected_base_stats=268231", c.text)
-        self.assertEqual(self.pool("mythicplus")["shoulders"][0].ilvl, 334)
+    def test_off_hand_only_with_one_hander(self):
+        text = "64|mythicplus|M|main_hand=Chillworn's Infusion Staff\n" \
+               "64|mythicplus|IV|main_hand=Polished Lightwood Channeler;off_hand=Aln'hara Lantern\n"
+        self.assertEqual([e[3] for e in merged(text, "M", 64, "mythicplus")], [False, True, True])
 
-    def test_usable_items(self):
-        p = self.pool("raid")
-        self.assertEqual([c.key for c in p["trinket"]], ["270175"])
-        self.assertEqual([c.key for c in p["main_hand"]], ["268207"])
+    def test_third_trinket_is_an_alternative(self):
+        text = "253|overall|IV|trinket=Lightspire Core/Lustrous Golden Plumage/Font of Venomous Rage\n"
+        self.assertEqual([e[3] for e in merged(text)], [False, False, True])
 
-    def test_crafted_in_every_view(self):
-        for v in ("raid", "mythicplus", "overall"):
-            crafted = [c for c in self.pool(v)["wrists"] if c.embellished]
-            self.assertEqual(len(crafted), 6)
-            self.assertEqual(crafted[0].ilvl, 331)
+    def test_same_as_overall(self):
+        text = "253|overall|IV|neck=Aqirbane Reliquary;back=Silken Voodoo Drape\n" \
+               "253|raid|IV|+overall;back=Amani Summoning Shawl\n"
+        self.assertEqual([build_db.ITEMS[e[0]]["name"] for e in merged(text, view="raid")],
+                         ["Aqirbane Reliquary", "Amani Summoning Shawl"])
 
-
-class Weights(unittest.TestCase):
-    def test_weights_add_up(self):
-        for view, styles in simbis.STYLES.items():
-            self.assertAlmostEqual(sum(styles.values()), 1, msg=view)
-
-
-class FakeSim:
-    """Scores gear by a hidden value per item instead of simulating it."""
-    count, started = 0, 0
-
-    def __init__(self, value):
-        self.value = value
-
-    def run(self, gear, sets, error):
-        def total(g):
-            n = sum(c.embellished for c in g.values() if c)
-            return sum(self.value[c.key] for c in g.values() if c) - (1 if n > 2 else 0)
-        return {n: 1 + total({**gear, **x}) - total(gear) for n, x in sets.items()}
+    def test_mistakes_are_reported(self):
+        for bad in ("neck=No Such Item", "neck=Silken Voodoo Drape", "chest=Hide of Pestilence", "chest=*@Vashnik"):
+            with self.assertRaises(SystemExit, msg=bad):
+                merged("253|overall|IV|%s\n" % bad)
 
 
-class Search(unittest.TestCase):
-    def test_finds_best_with_two_embellishments(self):
-        def cand(key, emb=False):
-            return simbis.Cand(key, dict(id=1, name=key), 334, "", "", emb)
-        rnd, value, pool = random.Random(1), {}, {}
-        for slot in ("neck", "main_hand", "finger", "trinket", "head"):
-            pool[slot] = [cand("%s%d" % (slot, i)) for i in range(5)]
-        pool["two_hand"] = [cand("staff%d" % i) for i in range(3)]
-        for slot in simbis.CRAFT_SLOTS:
-            pool[slot] = [cand("%s%d" % (slot, i)) for i in range(3)] + [cand("%sc%d" % (slot, i), True) for i in range(2)]
-        for cands in pool.values():
-            for c in cands:
-                value[c.key] = rnd.random() / 100 + (0.02 if c.embellished else 0)
-        simbis.log = lambda *a: None
-        gear, _ = simbis.search(FakeSim(value), pool, "1", "1")
-        for slot in ("neck", "main_hand", "head"):
-            self.assertEqual(gear[slot].key, max(pool[slot], key=lambda c: value[c.key]).key)
-        for slot in ("finger", "trinket"):
-            best = sorted((c.key for c in pool[slot]), key=value.get)[-2:]
-            self.assertEqual({gear[slot + "1"].key, gear[slot + "2"].key}, set(best))
-        self.assertEqual(sum(c.embellished for c in gear.values()), 2)
-        # a two-hander that beats both hands together replaces them
-        value["staff1"] = 1
-        gear, _ = simbis.search(FakeSim(value), pool, "1", "1")
-        self.assertEqual(gear["main_hand"].key, "staff1")
-        self.assertNotIn("off_hand", gear)
+class RealData(unittest.TestCase):
+    def test_every_spec_has_three_full_lists(self):
+        specs = build_db.lists()
+        self.assertEqual(set(specs), set(build_db.SPECS))
+        sets = {i for v in build_db.SEASON["sets"].values() for i in v.values()}
+        for spec, views in specs.items():
+            for view in build_db.VIEWS:
+                best = [e for e in views[view] if not e[3]]
+                self.assertIn(len(best), (15, 16), (spec, view))
+                for item, _, base, _ in best:
+                    place = build_db.SOURCE.get(base or item, "").split(":")[0]
+                    if (base or item) in sets or place.startswith("-") or view == "overall":
+                        continue
+                    self.assertEqual(place in ("0", "1317", "1320", "1324"), view == "raid", (spec, view, item))
 
-    def test_equal_items_do_not_flip(self):
-        """Items that differ by less than the noise keep their place."""
-        rnd, lines = random.Random(2), []
-
-        class Noisy(FakeSim):
-            def run(self, gear, sets, error):
-                return {n: v + rnd.uniform(-0.0004, 0.0004) for n, v in super().run(gear, sets, error).items()}
-        pool = {s: [simbis.Cand("%s%d" % (s, i), dict(id=1, name=s), 334, "", "", False) for i in range(6)]
-                for s in ("neck", "main_hand", "finger", "trinket", "head")}
-        value = {c.key: 0.0 for cands in pool.values() for c in cands}
-        value["neck3"] = 0.01
-        simbis.log = lambda *a: lines.append(a[0])
-        gear, _ = simbis.search(Noisy(value), pool, "1", "1")
-        self.assertEqual(gear["neck"].key, "neck3")
-        self.assertTrue([x for x in lines if x.startswith("round")][-1].endswith("stable"))
-
-    def test_pools_of_all_specs(self):
-        """Needs the item data of a SimulationCraft checkout: SIMC=<path>."""
-        if not os.environ.get("SIMC"):
-            self.skipTest("SIMC not set")
-        items = simbis.load_items(os.environ["SIMC"])
-        for spec, (_, _, _, _, _, layout) in simbis.SPECS.items():
-            for view in ("raid", "mythicplus", "overall"):
-                pool = simbis.build_pool(items, spec, view)
-                need = set(simbis.TIER) | {"neck", "back", "wrists", "waist", "feet", "finger", "trinket", "main_hand"}
-                if layout not in ("main", "either"):
-                    need.add("off_hand")
-                self.assertLessEqual(need, set(pool), (spec, view))
-
-
-class Output(unittest.TestCase):
-    def test_simulated_list(self):
-        def item(i, base=None):
-            return dict(id=i, name="", ilvl=334, source="", key=str(i), base=base and dict(id=base, name=""))
-        with tempfile.TemporaryDirectory() as d:
-            json.dump(dict(spec=253, view="raid", gear=dict(neck=item(1), head=item(2, 3)),
-                           ranking=dict(neck=[dict(items=[item(1)], loss=0), dict(items=[item(4)], loss=0.12),
-                                              dict(items=[item(5)], loss=0.9)], craft=[dict(items=[item(6)], loss=0)])),
-                      open(os.path.join(d, "a.json"), "w"))
-            entries = build_db.simulated(d)[253]["raid"]["entries"]
-        self.assertEqual(entries, [(1, 334, 0, None), (2, 334, 3, None), (4, 334, 0, 0.12)])
-        text = build_db.lua({253: dict(raid=dict(kind="sim", entries=entries))}, 5)
-        self.assertIn("{ 2, 334, 3 },", text)
-        self.assertIn("{ 4, 334, 0, 0.12 },", text)
-
-    def test_healer_lines_are_complete(self):
-        seen = {}
-        for line in open(os.path.join(simbis.HERE, "healers.txt")):
-            if line.strip() and not line.startswith("#"):
-                spec, view, guide, rest = line.strip().split("|")
-                seen.setdefault(int(spec), set()).add(view)
-                slots = dict(p.split("=") for p in rest.split(";"))
-                self.assertEqual(len(slots["finger"].split("/")), 2)
-                self.assertEqual(len(slots["trinket"].split("/")), 2)
-                self.assertGreaterEqual(len(slots), 12)
-        self.assertEqual(seen, {s: {"overall", "raid", "mythicplus"} for s in build_db.HEALERS})
+    def test_file_is_up_to_date(self):
+        path = os.path.join(build_db.HERE, "../../EasiiLoot/BiSData.lua")
+        old = pathlib.Path(path).read_text(encoding="utf-8")
+        updated = int(old.split("generated = ")[1].split(",")[0])
+        self.assertEqual(build_db.lua(build_db.lists(), updated), old)
 
 
 if __name__ == "__main__":

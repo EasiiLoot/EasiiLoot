@@ -71,12 +71,12 @@ local EL, L = ns.EL, ns.L
 EL:InitDB()
 local function eq(a, b, what) if a ~= b then error(("%s: got %s, want %s"):format(what, tostring(a), tostring(b)), 2) end end
 
--- all three views have their own list; entry = { item, level, catalyst source, gap }
+-- all three views have their own list; entry = { item, level, catalyst source, alternative }
 local now = os.time()
 ns.BISDATA = { generated = now, specs = { [262] = {
-    overall = { kind = "sim", { 101, 334, 0 }, { 102, 334, 0 }, { 103, 344, 104 }, { 105, 331, 0, 0.12 }, { 103, 334, 106, 0.2 } },
-    raid = { kind = "sim", { 105, 334, 0, nil, "32/36" } },
-}, [264] = { overall = { kind = "guide", { 102, 334, 0 }, { 101, 334, 0, -1 } } } } }
+    overall = { { 101, 334, 0 }, { 102, 334, 0 }, { 103, 344, 104 }, { 105, 331, 0, true }, { 103, 334, 106, true } },
+    raid = { { 105, 334, 0 } },
+}, [264] = { overall = { { 102, 334, 0 }, { 101, 334, 0, true } } } } }
 
 -- journal open / still loading: no wrong claim about the source
 open = true
@@ -90,10 +90,9 @@ rows, state = EL:GetBiSRows(262, "overall")
 eq(state, nil, "loaded") eq(#rows, 5, "rows")
 eq(rows[1].itemId, 102, "head first") eq(rows[1].owned, 320, "owned")
 eq(rows[2].itemId, 103, "chest") eq(rows[2].ilvl, 344, "level") eq(rows[2].source, "Catalyst from Item104 · Boss21 · Instance1400", "catalyst")
-eq(rows[3].gap, 0.2, "other source of the same set piece") eq(rows[3].tier, 2, "alternative")
+eq(rows[3].tier, 2, "alternative")
 eq(rows[4].itemId, 101, "BiS ring before the alternative") eq(rows[4].source, "Instance1304", "dungeon")
-eq(rows[5].gap, 0.12, "gap") eq(rows[5].source, L.BIS_OTHER, "crafted")
-eq(EL:GetBiSRows(264, "overall")[2].gap, nil, "guide alternative without a number")
+eq(rows[5].tier, 2, "alternative") eq(rows[5].source, L.BIS_OTHER, "crafted")
 
 -- markers follow the active spec
 local star = EL.BIS_STAR .. " "
@@ -109,8 +108,6 @@ eq(select(2, EL:GetBiSTooltip(101)), L.BIS_TT_NO_SIM, "sim of another spec")
 EL.db.profiles.x.spec = "Elemental Shaman"
 
 -- three lists: stored side by side, the preference decides, a missing list falls back
-ITEM_MOD_CRIT_RATING_SHORT, ITEM_MOD_HASTE_RATING_SHORT = "Crit", "Haste"
-eq(EL:GetBiSRows(262, "raid")[1].source, "Crafted with Crit + Haste", "crafted stats")
 eq(#EL:GetBiSRows(262, "raid"), 1, "raid list") eq(EL:GetBiSList(262, "mythicplus"), nil, "no M+ list")
 eq(EL:IsBiS(105), false, "overall preferred")
 EL.db.ui.bisView = "raid"

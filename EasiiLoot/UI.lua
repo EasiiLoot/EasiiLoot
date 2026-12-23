@@ -1536,7 +1536,7 @@ local function CreateBiSPanel(parent)
             if not name then requestItem(e.itemId) end
             r.icon:SetTexture(tex)
             r.slot:SetText(e.slot)
-            local extra = e.tier ~= 3 and (e.gap and L.BIS_ALT_GAP:format(e.gap) or L.BIS_ALT)
+            local extra = e.tier ~= 3 and L.BIS_ALT
             r.name:SetText((name or ("Item " .. e.itemId)) .. (extra and ("  |cff8a8a90" .. extra .. "|r") or ""))
             local c = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
             if c then r.name:SetTextColor(c.r, c.g, c.b) else r.name:SetTextColor(T.text[1], T.text[2], T.text[3]) end
@@ -1563,7 +1563,7 @@ local function CreateBiSPanel(parent)
         progress:SetText(L.BIS_PROGRESS:format(have, total))
         note:SetText(state == "loading" and L.BIS_LOADING or state == "partial" and L.BIS_PARTIAL
             or EL:IsBiSListOld(list) and L.BIS_OLD:format(fmtDate(list.updated))
-            or L[list.kind == "guide" and "BIS_SOURCE_GUIDE" or "BIS_SOURCE_SIM"]:format(fmtDate(list.updated)))
+            or L.BIS_SOURCE:format(fmtDate(list.updated)))
         content:SetHeight(math.max(y, 1))
         scroll:UpdateBar()
         if state == "loading" and not self.retry then

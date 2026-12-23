@@ -1,167 +1,175 @@
 #!/usr/bin/env python3
-"""Writes EasiiLoot/BiSData.lua from simulation results and healers.txt.
+"""Writes EasiiLoot/BiSData.lua from guides.txt.
 
-  build_db.py --simc <checkout> --results <dir with *.json from simbis.py> --out <BiSData.lua>
+  build_db.py [--out <BiSData.lua>] [--updated YYYY-MM-DD]
 
 Entry in the Lua file: { item id, item level, id of the item to convert at the
-Catalyst (0 = none), gap }. gap: nil = best in slot, otherwise an alternative;
-simulated lists give the loss in percent, guide lists give -1. A fifth field
-holds the two secondary stats of a crafted item, e.g. "32/36" = crit and haste.
+Catalyst (0 = none), true if it is only an alternative }.
 """
 import argparse
-import glob
+import calendar
 import json
 import os
+import pathlib
 import sys
 import time
 
-import simbis
-
-MAX_GAP = 0.3       # percent; closer than this counts as practically equal
+HERE = os.path.dirname(os.path.abspath(__file__))
+SEASON = json.loads(pathlib.Path(HERE, "season.json").read_text(encoding="utf-8"))
+ITEMS = {int(i): dict(name=n, slot=s, armor=a) for i, (n, s, a) in SEASON["items"].items()}
+SOURCE = {i: s for s, ids in SEASON["sources"].items() for i in ids}
+BY_NAME = {ITEMS[i]["name"].lower(): i for i in SOURCE}
+LEVELS = SEASON["levels"]
+LATE = {"1320:2883", "1320:2895"}          # The Coiled Altar, Ula'tek
+TIER = ("head", "shoulders", "chest", "hands", "legs")
 VIEWS = ("overall", "mythicplus", "raid")
-HEALERS = {  # spec id: (class id, armor)
-    65: (2, 4), 105: (11, 2), 256: (5, 1), 257: (5, 1), 264: (7, 3), 270: (10, 2), 1468: (13, 3),
-}
-# The newer guide decides where two guides differ, the other item becomes the alternative.
-NEWEST = {105: "M", 257: "M", 270: "M"}
+SPECS = {}   # spec id -> (class id, armor)
+for _cls, _armor, _ids in (
+        (1, 4, (71, 72, 73)), (2, 4, (65, 66, 70)), (3, 3, (253, 254, 255)), (4, 2, (259, 260, 261)),
+        (5, 1, (256, 257, 258)), (6, 4, (250, 251, 252)), (7, 3, (262, 263, 264)), (8, 1, (62, 63, 64)),
+        (9, 1, (265, 266, 267)), (10, 2, (268, 269, 270)), (11, 2, (102, 103, 104, 105)),
+        (12, 2, (577, 581, 1480)), (13, 3, (1467, 1468, 1473))):
+    SPECS.update({i: (_cls, _armor) for i in _ids})
+# The newer guide decides where two guides differ, the other item becomes the
+# alternative. Icy Veins is newer except for these specs.
+NEWEST = {i: "M" for i in (62, 63, 64, 105, 257, 258, 266, 267, 268, 269, 270, 1467, 1473)}
 PLACES = {
-    "The Coiled Altar": {"1320:2883"}, "Ula'tek": {"1320:2895"}, "Kith'ix": {"1324:2896"},
-    "Nek'zali the Soulcoiler": {"1320:2888"}, "Nymrissa Wavecaller": {"1317:2849"},
-    "Temple of Sethraliss": 1030, "Kings' Rest": 1041, "Murder Row": 1304,
-    "Voidscar Arena": 1313, "Den of Nalorakk": 1311,
+    "Coiled Altar": "1320:2883", "Ula'tek": "1320:2895", "Kith'ix": "1324:2896", "Nek'zali": "1320:2888",
+    "Vashnik": "1320:2882", "Sszorak": "1320:2871", "Twin Fangs": "1320:2887", "Nymrissa Wavecaller": "1317:2849",
+    "Temple of Sethraliss": "1030", "Kings' Rest": "1041", "Ruby Life Pools": "1202", "Murder Row": "1304",
+    "The Blinding Vale": "1309", "Den of Nalorakk": "1311", "Voidscar Arena": "1313", "Altar of Fangs": "1322",
 }
+ALIAS = {"The Coiled Altar": "Coiled Altar", "Nek'zali the Soulcoiler": "Nek'zali"}
 
 
-def level(item, source, slot):
+class GuideError(Exception):
+    pass
+
+
+def level(item, slot):
+    source, forged = SOURCE[item], slot in ("neck", "trinket", "main_hand", "off_hand")
     if source.startswith("-88:"):
-        return simbis.CRAFTED_FORGED if slot in ("neck", "main_hand", "off_hand") else simbis.CRAFTED
-    if source in simbis.LATE:
-        return simbis.LAST_BOSSES
-    return simbis.VENOMFORGED if slot in ("neck", "trinket", "main_hand", "off_hand") else simbis.BASE
+        return LEVELS["crafted_forged" if forged and slot != "trinket" else "crafted"]
+    if source in LATE:
+        return LEVELS["last_bosses"]
+    return LEVELS["forged" if forged else "base"]
 
 
-def healers(items):
-    """spec -> view -> [entry]"""
-    source = {i: s for s, ids in simbis.SEASON["sources"].items() for i in ids}
-    by_name = {items[i]["name"].lower(): i for i in source}
+def dropped_at(place, slot, armor):
+    """Items of this slot and armor type from a boss or dungeon."""
+    place = PLACES[ALIAS.get(place, place)]
+    return [i for i, s in SOURCE.items() if ITEMS[i]["slot"] == slot and ITEMS[i]["armor"] == armor
+            and (s == place or s.split(":")[0] == place)]
+
+
+def pick(name, slot, spec):
+    """One item of a guide -> (item id, item level, catalyst source, possible sources)"""
+    cls, armor = SPECS[spec]
+    piece, name = name.startswith("*"), name.lstrip("*")
+    options = []
+    if name.startswith("@"):
+        options = dropped_at(name[1:], slot, armor)
+        if not options:
+            raise GuideError("%s: nothing drops at %s" % (slot, name[1:]))
+        item = options[0] if len(options) == 1 else 0
+    elif name:
+        item = BY_NAME.get(name.lower())
+        if not item:
+            raise GuideError("unknown item %s" % name)
+        want = "weapon" if slot in ("main_hand", "off_hand") else slot
+        if ITEMS[item]["slot"] != want or ITEMS[item]["armor"] not in (0, armor):
+            raise GuideError("%s is not for %s" % (name, slot))
+    else:
+        item = 0
+    if not piece:
+        return item, level(item, slot), 0, ()
+    return SEASON["sets"][str(cls)][slot], level(item, slot) if item else LEVELS["base"], item, tuple(options)
+
+
+def read(path):
+    """spec -> view -> guide -> slot -> [pick]"""
     raw = {}
-    for number, line in enumerate(open(os.path.join(simbis.HERE, "healers.txt")), 1):
+    for number, line in enumerate(pathlib.Path(path).read_text(encoding="utf-8").splitlines(), 1):
         line = line.strip()
         if not line or line.startswith("#"):
             continue
         spec, view, guide, rest = line.split("|")
-        spec = int(spec)
-        cls, armor = HEALERS[spec]
-        slots = {}
-        for part in rest.split(";"):
-            slot, value = part.split("=")
-            picks = []
-            for name in value.split("/"):
-                piece = name.startswith("*")
-                name = name.lstrip("*")
-                base = 0
-                if name.startswith("@"):
-                    place = PLACES[name[1:]]
-                    base = [i for i, s in source.items() if simbis.INV.get(items[i]["inv"]) == slot
-                            and items[i]["cls"] == 4 and items[i]["sub"] == armor
-                            and (s in place if isinstance(place, set) else s.split(":")[0] == str(place))]
-                    if len(base) != 1:
-                        sys.exit("healers.txt:%d: %s %s matches %s" % (number, slot, name, [items[b]["name"] for b in base]))
-                    base = base[0]
-                elif name:
-                    if name.lower() not in by_name:
-                        sys.exit("healers.txt:%d: unknown item %s" % (number, name))
-                    base = by_name[name.lower()]
-                    inv = simbis.INV.get(items[base]["inv"], "weapon")
-                    if inv != (slot if slot not in ("main_hand", "off_hand") else "weapon"):
-                        sys.exit("healers.txt:%d: %s is not for %s" % (number, name, slot))
-                if piece:
-                    lvl = level(None, source[base], slot) if base else simbis.BASE
-                    picks.append((simbis.SETS[cls][slot], lvl, base))
-                else:
-                    picks.append((base, level(None, source[base], slot), 0))
-            slots[slot] = picks
+        spec, slots = int(spec), {}
+        try:
+            for part in rest.split(";"):
+                if part.startswith("+"):
+                    slots.update(raw[spec][part[1:]][guide])
+                    continue
+                slot, value = part.split("=")
+                slots[slot] = [pick(name, slot, spec) for name in value.split("/")]
+        except (GuideError, KeyError, ValueError) as err:
+            sys.exit("%s:%d: %s" % (os.path.basename(path), number, err))
         raw.setdefault(spec, {}).setdefault(view, {})[guide] = slots
-    out = {}
-    for spec, views in raw.items():
-        for view, guides in views.items():
-            first = NEWEST.get(spec, "IV")
-            order = [guides[g] for g in sorted(guides, key=lambda g: g != first)]
-            entries = []
-            for slot in dict.fromkeys(s for g in order for s in g):
-                picks = next(g[slot] for g in order if slot in g)
-                # a guide that names the item to convert beats one that only says "set piece"
-                if picks[0][2] == 0 and slot in simbis.TIER:
-                    for g in order:
-                        if slot in g and g[slot][0][0] == picks[0][0] and g[slot][0][2]:
-                            picks = g[slot]
-                            break
-                entries += [p + (None,) for p in picks]
-                seen = {(p[0], p[2]) for p in picks}
-                for g in order:
-                    for p in g.get(slot, []):
-                        vague = p[2] == 0 and any(p[0] == q[0] for q in picks)
-                        if (p[0], p[2]) not in seen and not vague:
-                            seen.add((p[0], p[2]))
-                            entries.append(p + (-1,))
-            out.setdefault(spec, {})[view] = dict(kind="guide", entries=entries)
-    return out
+    return raw
 
 
-def simulated(folder):
-    out = {}
-    for path in sorted(glob.glob(os.path.join(folder, "*.json"))):
-        data = json.load(open(path))
-        entries, best = [], {(g["id"], (g["base"] or {}).get("id", 0)) for g in data["gear"].values()}
-        for g in data["gear"].values():
-            stats = g["key"].split(":")[1] if ":" in g["key"] else None
-            entries.append((g["id"], g["ilvl"], (g["base"] or {}).get("id", 0), None) + ((stats,) if stats else ()))
-        seen = set(best)
-        for slot, ranking in data["ranking"].items():
-            if slot == "craft":
-                continue
-            for row in ranking:
-                if row["loss"] > MAX_GAP:
+def merge(order):
+    """Guides, newest first -> [(item id, item level, catalyst source, alternative)]"""
+    entries, seen = [], set()
+
+    def add(p, alternative):
+        if (p[0], p[2]) not in seen:
+            seen.add((p[0], p[2]))
+            entries.append((p[0], p[1], p[2], alternative))
+
+    for slot in dict.fromkeys(s for g in order for s in g):
+        # The newest guide's two-hander leaves no room for the other guide's off-hand.
+        picks = next(g[slot] for g in order if slot in g)
+        if slot == "off_hand" and slot not in order[0] and "main_hand" in order[0]:
+            picks = []
+        if slot in TIER and picks and not picks[0][2]:
+            # A guide that names the item to convert beats one that only says "set piece".
+            for g in order:
+                other = g.get(slot, [(0, 0, 0, ())])[0]
+                if other[0] == picks[0][0] and other[2] and (not picks[0][3] or other[2] in picks[0][3]):
+                    picks = [other]
                     break
-                if row["loss"] <= 0:
-                    row["loss"] = 0.01
-                for i in row["items"]:
-                    key = (i["id"], (i["base"] or {}).get("id", 0))
-                    if key not in seen:
-                        seen.add(key)
-                        entries.append((i["id"], i["ilvl"], key[1], row["loss"]))
-        out.setdefault(data["spec"], {})[data["view"]] = dict(kind="sim", entries=entries)
+        room = 2 if slot in ("finger", "trinket") else 1
+        for n, p in enumerate(picks):
+            add(p, n >= room)
+        for g in order:
+            for p in g.get(slot, []):
+                if p[2] or p[0] not in {q[0] for q in picks}:
+                    add(p, True)
+    return entries
+
+
+def lists(path=os.path.join(HERE, "guides.txt")):
+    out = {}
+    for spec, views in read(path).items():
+        first = NEWEST.get(spec, "IV")
+        for view, guides in views.items():
+            out.setdefault(spec, {})[view] = merge([guides[g] for g in sorted(guides, key=lambda g: g != first)])
     return out
 
 
-def lua(specs, now):
+def lua(specs, updated):
     rows = ["-- Written by tools/bis/build_db.py, do not edit. How the lists are made: docs/BIS.md",
-            "local _, ns = ...", "ns.BISDATA = {", "    generated = %d," % now, "    specs = {"]
+            "local _, ns = ...", "ns.BISDATA = {", "    generated = %d," % updated, "    specs = {"]
     for spec in sorted(specs):
         rows.append("        [%d] = {" % spec)
         for view in VIEWS:
-            data = specs[spec].get(view)
-            if not data:
-                continue
-            rows.append('            %s = { kind = "%s",' % (view, data["kind"]))
-            for e in data["entries"]:
-                gap = ", nil" if len(e) > 4 and e[3] is None else "" if e[3] is None else ", %g" % e[3]
-                rows.append("                { %d, %d, %d%s%s }," % (e[0], e[1], e[2], gap, ', "%s"' % e[4] if len(e) > 4 else ""))
-            rows.append("            },")
+            if view in specs[spec]:
+                rows.append("            %s = {" % view)
+                rows += ["                { %d, %d, %d%s }," % (*e[:3], ", true" if e[3] else "") for e in specs[spec][view]]
+                rows.append("            },")
         rows.append("        },")
     return "\n".join(rows + ["    },", "}", ""])
 
 
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument("--simc", required=True)
-    a.add_argument("--results", required=True)
-    a.add_argument("--out", required=True)
+    a.add_argument("--out", default=os.path.join(HERE, "../../EasiiLoot/BiSData.lua"))
+    a.add_argument("--updated", default=time.strftime("%Y-%m-%d"), help="day the guides were last checked")
     o = a.parse_args()
-    items = simbis.load_items(o.simc)
-    specs = healers(items)
-    specs.update(simulated(o.results))
-    open(o.out, "w", encoding="utf-8").write(lua(specs, int(time.time())))
+    specs = lists()
+    text = lua(specs, calendar.timegm(time.strptime(o.updated, "%Y-%m-%d")))
+    pathlib.Path(o.out).write_text(text, encoding="utf-8", newline="\n")
     print("%d specs written" % len(specs))
 
 

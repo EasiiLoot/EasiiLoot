@@ -1,7 +1,7 @@
 -- EasiiLoot – BiS-Listen
 --
 -- Die Listen stehen fertig im Addon (BiSData.lua) und kommen mit jedem Update neu:
--- DD- und Tank-Specs mit SimulationCraft gesimmt, Heiler aus öffentlichen Guides zusammengestellt.
+-- Sie sind aus öffentlichen Guides zusammengestellt.
 -- Wie sie entstehen, steht in docs/BIS.md. Fundort und Slot kommen aus dem Spiel.
 local ADDON_NAME, ns = ...
 local EL = ns.EL
@@ -15,7 +15,7 @@ EL.BIS_VIEWS = {
 }
 EL.BIS_STAR = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:13:13:0:0|t"
 
--- BIS = bestes Item, ALT = fast gleich gut bzw. von einem anderen Guide empfohlen,
+-- BIS = bestes Item, ALT = von einem anderen Guide empfohlen,
 -- CATALYST = wird erst am Katalysator zum BiS-Setteil
 local TIER_ALT, TIER_BIS, TIER_CATALYST = 2, 3, 5
 local MYTHIC_RAID, NORMAL_RAID = 16, 14
@@ -83,9 +83,9 @@ function EL:GetBiSPreference()
 end
 
 local OLD_AFTER = 30 * 86400    -- ab dann weist der Reiter auf ein Update hin
-local builtin                   -- [specId][view] = { updated, kind, items }
+local builtin                   -- [specId][view] = { updated, items }
 
--- Eintrag in BiSData.lua: { Item, Itemstufe, Ausgangsitem für den Katalysator, Abstand, Werte bei Hergestelltem }
+-- Eintrag in BiSData.lua: { Item, Itemstufe, Ausgangsitem für den Katalysator, true = Alternative }
 local function builtinLists()
     if builtin then return builtin end
     builtin = {}
@@ -99,11 +99,9 @@ local function builtinLists()
                     itemId = e[1], ilvl = (e[2] or 0) > 0 and e[2] or nil,
                     from = (e[3] or 0) > 0 and e[3] or nil,
                     tier = e[4] and TIER_ALT or TIER_BIS,
-                    gap = e[4] and e[4] >= 0 and e[4] or nil,
-                    stats = e[5],
                 }
             end
-            builtin[specId][view] = { updated = data.generated or 0, kind = raw.kind, items = items }
+            builtin[specId][view] = { updated = data.generated or 0, items = items }
         end
     end
     return builtin
@@ -213,23 +211,13 @@ local function instantInfo(itemId)
     return equipLoc
 end
 
-local STAT_NAMES = { ["32"] = "ITEM_MOD_CRIT_RATING_SHORT", ["36"] = "ITEM_MOD_HASTE_RATING_SHORT",
-    ["49"] = "ITEM_MOD_MASTERY_RATING_SHORT", ["40"] = "ITEM_MOD_VERSATILITY" }
-
--- "32/36" -> "Hergestellt mit Kritischer Trefferwert + Tempo"
-local function craftedText(stats)
-    local names = {}
-    for id in stats:gmatch("%d+") do names[#names + 1] = _G[STAT_NAMES[id] or ""] or id end
-    return L.BIS_CRAFTED:format(table.concat(names, " + "))
-end
-
 local function isSetItem(itemId)
     if not (C_Item and C_Item.GetItemInfo) then return false end
     return (select(16, C_Item.GetItemInfo(itemId))) ~= nil
 end
 
 -- Rückgabe: rows, "loading" | "partial" | nil
--- row = { itemId, bonusIds, tier, gap, order, slot, source, owned (Itemlevel), upgrade (Sim-Eintrag) }
+-- row = { itemId, ilvl, tier, order, slot, source, owned (Itemlevel), upgrade (Sim-Eintrag) }
 function EL:GetBiSRows(specId, view)
     local list = self:GetBiSList(specId, view)
     if not list then return {} end
@@ -253,13 +241,11 @@ function EL:GetBiSRows(specId, view)
         if it.from then
             local name = C_Item and C_Item.GetItemInfo and C_Item.GetItemInfo(it.from)
             source = L.BIS_CATALYST:format(name or ("Item " .. it.from)) .. (source and (" · " .. source) or "")
-        elseif it.stats then
-            source = craftedText(it.stats)
         elseif not source and not state then
             source = isSetItem(it.itemId) and L.BIS_SET or L.BIS_OTHER
         end
         rows[#rows + 1] = {
-            index = i, itemId = it.itemId, tier = it.tier, gap = it.gap, order = SLOTS[equipLoc or ""] or 99,
+            index = i, itemId = it.itemId, tier = it.tier, order = SLOTS[equipLoc or ""] or 99,
             ilvl = it.ilvl, slot = equipLoc and _G[equipLoc] or "", upgrade = up,
             owned = ownedItems[it.itemId], source = source,
         }
