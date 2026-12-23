@@ -12,7 +12,7 @@ Fewer than 10 players: no list. "BiS" therefore means "most worn at the top", no
 
 ## Running it
 
-The workflow `BiS data` needs the repository secrets `BNET_CLIENT_ID` and `BNET_CLIENT_SECRET` from <https://develop.battle.net/access/clients>, and the variable `BIS_RAID` (raid slug) for the raid list. It leaves the file as an artifact for 30 days and publishes nothing.
+The workflow `BiS data` needs the repository secrets `BNET_CLIENT_ID` and `BNET_CLIENT_SECRET` from <https://develop.battle.net/access/clients>. The raid slug has a default in the workflow; the repository variable `BIS_RAID` overrides it for a new season. It leaves the file as an artifact for 30 days and publishes nothing.
 
 Tests: `python3 tools/bis/test_collect.py`, `lua5.1 tools/test_bis.lua`.
 

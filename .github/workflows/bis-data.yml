@@ -21,7 +21,7 @@ jobs:
     env:
       BNET_CLIENT_ID: ${{ secrets.BNET_CLIENT_ID }}
       BNET_CLIENT_SECRET: ${{ secrets.BNET_CLIENT_SECRET }}
-      BIS_RAID: ${{ vars.BIS_RAID }}
+      BIS_RAID: ${{ vars.BIS_RAID || 'the-venomous-abyss' }}
     steps:
       - uses: actions/checkout@v4
       - run: python3 tools/bis/test_collect.py
