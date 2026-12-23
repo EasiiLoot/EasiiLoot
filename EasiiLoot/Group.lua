@@ -72,7 +72,7 @@ function EL:GetShareSummary()
             end
             for enc in pairs(inst.encounterItemCounts or {}) do
                 enc = tonumber(enc)
-                if enc then r[enc] = r[enc] or 0 end
+                if enc and enc > 0 then r[enc] = r[enc] or 0 end
             end
         end
     end

@@ -2,6 +2,19 @@
 
 Each `## vX.Y.Z` section is uploaded as the changelog of that version on CurseForge, so keep the heading format.
 
+## v1.1.0
+
+### New
+- **Import without the Companion:** paste a Raidbots report link into the import tab and EasiiLoot shows you which page to copy. No app needed, on any system. The Companion still works.
+- **BiS lists:** a new tab with the best items for all 40 specs, compiled from public class guides (Icy Veins, Method). There are three lists per spec: overall, M+ and raid. Pick the one you follow in the settings. Its items are marked in the addon and in tooltips. Open it with `/eloot bis`.
+- **Group finder:** M+ and raid groups show your best upgrade for that dungeon or raid. The tooltip lists the items and their type.
+- **Loot rolls:** the roll window shows what the item is worth to you. The bonus roll window shows your best possible upgrade and the average. `/eloot testroll` shows a preview.
+- **What's new window:** after an update, a small window lists the new features once per account. It waits until you are out of combat and out of instances. `/eloot news` opens it again.
+
+### Changed
+- Item tooltips in the addon show the simmed item level instead of the base version.
+- A character without imported data no longer shows the values of another character. You can still pick one in the menu at the bottom left.
+
 ## v1.0.4
 
 - Minor bug fixes.

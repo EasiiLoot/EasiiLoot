@@ -92,8 +92,10 @@ local function readLoot(map, instanceId, difficulty)
     return n
 end
 
+-- difficulties: Standard Mythic+ und Mythisch 0 (Dungeons)
 -- Rückgabe: map, vollständig | nil, Fehlertext
-local function buildLootMap(ids)
+local function buildLootMap(ids, difficulties)
+    difficulties = difficulties or { MYTHIC_KEYSTONE, MYTHIC }
     if not (EJ_SelectInstance and EJ_SetDifficulty and EJ_GetNumLoot and EJ_SetLootFilter
         and C_EncounterJournal and C_EncounterJournal.GetLootInfoByIndex) then
         return nil, L.CSV_NO_JOURNAL
@@ -112,7 +114,8 @@ local function buildLootMap(ids)
         if C_EncounterJournal.ResetSlotFilter then C_EncounterJournal.ResetSlotFilter() end
         for _, id in ipairs(ids) do
             EJ_SelectInstance(id)
-            local n = readLoot(map, id, MYTHIC_KEYSTONE) + readLoot(map, id, MYTHIC)
+            local n = 0
+            for _, d in ipairs(difficulties) do n = n + readLoot(map, id, d) end
             if n == 0 then complete = false end
         end
     end)
@@ -129,6 +132,23 @@ local function buildLootMap(ids)
     end)
     if not ok then return nil, L.CSV_NO_JOURNAL .. " (" .. tostring(err) .. ")" end
     return map, complete
+end
+EL.BuildLootMap = buildLootMap
+EL.SeasonDungeons = seasonDungeons
+
+-- Loot der Season-Dungeons. Rückgabe: map, seasonSet | nil, Fehlertext, "loading"
+function EL.DungeonLoot()
+    local ids, seasonSet = seasonDungeons()
+    if lootMap then return lootMap, seasonSet end
+    local built, state = buildLootMap(ids)
+    if not built then return nil, state end
+    if state then
+        lootMap = built
+    elseif tries < MAX_TRIES then
+        tries = tries + 1
+        return nil, L.CSV_LOADING, "loading"
+    end
+    return built, seasonSet
 end
 
 ------------------------------------------------------------------------
@@ -199,21 +219,9 @@ function EL:DecodeRaidbotsCSV(text)
 
     local map, seasonSet = {}, {}
     if needMap then
-        local ids
-        ids, seasonSet = seasonDungeons()
-        if lootMap then
-            map = lootMap
-        else
-            local built, state = buildLootMap(ids)
-            if not built then return nil, state end
-            if state then
-                lootMap = built
-            elseif tries < MAX_TRIES then
-                tries = tries + 1
-                return nil, L.CSV_LOADING, "loading"
-            end
-            map = built
-        end
+        local loot, info, state = EL.DungeonLoot()
+        if not loot then return nil, info, state end
+        map, seasonSet = loot, info
     end
 
     -- Bonusroll-Reports nennen den Dungeon an zweiter Stelle ("-1/<dungeon>/dungeon-mythic-weekly10/...")

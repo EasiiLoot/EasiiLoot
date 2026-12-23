@@ -2,7 +2,7 @@
 
 **Raidbots Droptimizer results in World of Warcraft.** EasiiLoot shows your best expected upgrade for every dungeon, raid boss and bonus roll directly in game, so you know where to spend your keys and your time.
 
-> Addon v1.0.0, Companion v1.2.0. Retail only. Questions, bugs and ideas: [EasiiLoot Discord](https://discord.gg/kCBU3ZPDMb).
+> Addon v1.1.0, Companion v1.2.0. Retail only. Questions, bugs and ideas: [EasiiLoot Discord](https://discord.gg/kCBU3ZPDMb).
 
 ## How it works
 
@@ -18,7 +18,10 @@ The Companion never writes into your WoW folder. It only produces a string to co
 
 - **Dungeons & Raids:** best upgrade per dungeon and per raid boss, sorted by gain, with item list, tooltip and shift-click links. Dungeon teleport buttons right next to each dungeon.
 - **Bonus rolls:** separate tab for the Raidbots bonus roll Droptimizer.
+- **BiS list:** the best items for your spec, built into the addon. They are compiled from public class guides (Icy Veins, Method). There are three lists per spec (overall, M+, raid); the settings decide which one marks items as BiS in the addon and in tooltips. The tab shows slot, source and what you still need. See [docs/BIS.md](docs/BIS.md).
 - **Tooltips:** every item with a simulated upgrade shows "EasiiLoot expected upgrade +x %" everywhere (loot window, Adventure Guide, chat links, bags).
+- **Group finder:** M+ and raid groups show your best upgrade for that dungeon or raid, with the items in the tooltip.
+- **Loot rolls:** the roll window shows what the item is worth to you, the bonus roll window your best possible upgrade and the average.
 - **Loot alerts:** a popup when an upgrade for you drops, for you or someone in your group, with a ready-to-send whisper.
 - **Weekly plan:** average gain per drop and Great Vault expectation.
 - **Group tab:** see who in your party or raid benefits most from each dungeon or boss, and which keys the group holds.
@@ -49,10 +52,14 @@ Download the latest release from the [Releases](../../releases) page:
 |---|---|
 | `/eloot raid`, `/eloot dungeon`, `/eloot import`, `/eloot plan`, `/eloot group`, `/eloot settings` | Open a specific tab |
 | `/eloot en`, `/eloot de` | Switch language |
+| `/eloot bis` | Open the BiS list |
+| `/eloot news` | Show what is new in this version |
 | `/eloot minimap` | Toggle the minimap button |
 | `/eloot discord` | Show the Discord invite link |
 | `/eloot tooltip` | Toggle the tooltip line |
 | `/eloot loot` / `/eloot testloot` | Toggle loot alerts / show a preview |
+| `/eloot lfg` | Toggle the value in the group finder |
+| `/eloot roll` / `/eloot testroll` | Toggle the value on loot rolls / show a preview |
 | `/eloot owned` | Hide or show items you already own |
 | `/eloot bonus` | Hide or show the bonus roll tab |
 | `/eloot grouptest` | Add two local test members to the group tab |
