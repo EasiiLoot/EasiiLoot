@@ -89,6 +89,18 @@ e.resultID = 10 EL:RefreshLFG() assert(not hooks.none)
 SlashCmdList.EASIILOOT("lfg") LFGListSearchEntry_Update(e) assert(not e.fs.shown, "switched off")
 SlashCmdList.EASIILOOT("lfg") LFGListSearchEntry_Update(e) assert(e.fs.shown, "switched on")
 
+-- Replacement list (EllesmereUI): Blizzard's rows have alpha 0, own rows sit elsewhere in the panel
+local alpha = 0
+local function node(...) local kids = { ... } return { GetChildren = function() return unpack(kids) end, IsVisible = function() return true end } end
+local own, stockRow = row(10), row(10)
+local box = node(stockRow) box.GetEffectiveAlpha = function() return alpha end
+LFGListFrame = { SearchPanel = node(box, node(node(own))) }
+LFGListFrame.SearchPanel.ScrollBox = box
+EL.UpdateForeignLFGRows() assert(own.fs and own.fs.shown and not stockRow.fs, "own rows get the badge")
+own.resultID = 15 EL.UpdateForeignLFGRows() assert(not own.fs.shown, "recycled own row must hide")
+alpha = 1 own.resultID = 10 EL.UpdateForeignLFGRows() assert(not own.fs.shown, "inactive while Blizzard's list shows")
+LFGListFrame = nil
+
 local lines = {}
 local tt = { AddLine = function(_, t) lines[#lines + 1] = t end, AddDoubleLine = function(_, a, b) lines[#lines + 1] = a .. " | " .. b end, Show = function(s) s.shown = true end }
 LFGListUtil_SetSearchEntryTooltip(tt, 10)

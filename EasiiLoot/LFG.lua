@@ -159,7 +159,7 @@ local function badgeColor(up)
     return 0.72, 0.72, 0.75
 end
 
-local function updateEntry(entry)
+local function updateEntry(entry, y)
     local fs = badges[entry]
     local up
     if enabled() then
@@ -176,7 +176,7 @@ local function updateEntry(entry)
         fs:SetShadowOffset(1, -1)
         fs:SetShadowColor(0, 0, 0, 0.8)
         fs:SetJustifyH("RIGHT")
-        fs:SetPoint("BOTTOMRIGHT", entry, "BOTTOMRIGHT", -10, 3) -- freie Zeile unter den Rollen-Icons
+        fs:SetPoint("BOTTOMRIGHT", entry, "BOTTOMRIGHT", -10, tonumber(y) or 3) -- freie Zeile unter den Rollen-Icons
         badges[entry] = fs
     end
     if up.best <= 0 then
@@ -190,6 +190,34 @@ local function updateEntry(entry)
     fs:Show()
 end
 
+-- EllesmereUI blendet Blizzards Liste aus (Alpha 0) und zeichnet eigene Zeilen, für die
+-- LFGListSearchEntry_Update nie läuft. Sichtbare Zeilen mit resultID werden daher gesucht.
+local foreignIDs = setmetatable({}, { __mode = "k" }) -- fremde Zeile -> zuletzt angezeigte resultID
+
+local function scanRows(parent, skip, force, depth)
+    for _, f in ipairs({ parent:GetChildren() }) do
+        if f ~= skip and not (f.IsForbidden and f:IsForbidden()) and f:IsVisible() then
+            local id = f.resultID
+            if type(id) == "number" and not isSecret(id) then
+                if force or foreignIDs[f] ~= id then
+                    foreignIDs[f] = id
+                    updateEntry(f, 1)
+                end
+            elseif depth > 1 then
+                scanRows(f, skip, force, depth - 1)
+            end
+        end
+    end
+end
+
+local function updateForeignRows(force)
+    local panel = LFGListFrame and LFGListFrame.SearchPanel
+    local box = panel and panel.ScrollBox
+    if not box or not panel:IsVisible() or box:GetEffectiveAlpha() > 0.01 then return end
+    scanRows(panel, box, force, 3)
+end
+EL.UpdateForeignLFGRows = updateForeignRows
+
 function EL:RefreshLFG()
     for entry in pairs(badges) do
         if entry:IsVisible() then updateEntry(entry) end
@@ -199,6 +227,7 @@ function EL:RefreshLFG()
     if box and box:IsVisible() and box.ForEachFrame then
         box:ForEachFrame(function(entry) if entry.resultID then updateEntry(entry) end end)
     end
+    updateForeignRows(true)
 end
 
 ------------------------------------------------------------------------
@@ -249,7 +278,14 @@ local hooked = false
 local function install()
     if hooked or not hooksecurefunc or type(LFGListSearchEntry_Update) ~= "function" then return end
     hooked = true
-    hooksecurefunc("LFGListSearchEntry_Update", updateEntry)
+    hooksecurefunc("LFGListSearchEntry_Update", function(entry) updateEntry(entry) end)
+    if C_Timer and C_Timer.NewTicker then
+        local n = 0
+        C_Timer.NewTicker(0.25, function()
+            n = (n + 1) % 8 -- alle 2 s ganz neu, z. B. nach einem Bosskill der Gruppe
+            updateForeignRows(n == 0)
+        end)
+    end
     if type(LFGListUtil_SetSearchEntryTooltip) == "function" then
         hooksecurefunc("LFGListUtil_SetSearchEntryTooltip", function(tt, resultID) pcall(addTooltip, tt, resultID) end)
     end
