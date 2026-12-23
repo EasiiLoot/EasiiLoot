@@ -2060,6 +2060,16 @@ local function CreateSettingsPanel(parent)
         widgets[#widgets + 1] = r
     end
 
+    -- BiS-Liste: eigener Abschnitt ganz oben, weil sie am häufigsten umgestellt wird
+    section("SET_SEC_BIS")
+    local bisRow = rowFrame("SET_BIS", "SET_BIS_DESC")
+    local bisButtons = ViewButtons(bisRow, 64, 24, function() return EL:GetBiSPreference() end,
+        function(v) ui().bisView = v UI.bisView = nil end)
+    bisButtons:SetPoint("RIGHT", -14, 0)
+    bisRow.desc:SetPoint("RIGHT", bisButtons, "LEFT", -10, 0)
+    function bisRow:Update() bisButtons:Update() end
+    widgets[#widgets + 1] = bisRow
+
     -- Farbthema ---------------------------------------------------------
     section("SET_SEC_LOOK")
     local themeRow = CreateFrame("Frame", nil, content)
@@ -2142,14 +2152,6 @@ local function CreateSettingsPanel(parent)
         function(v) return fmtPct(v) end)
     toggle("OPT_OWNED", "SET_OWNED_DESC", function() return ui().hideOwned == true end,
         function(v) ui().hideOwned = v end)
-
-    local bisRow = rowFrame("SET_BIS", "SET_BIS_DESC")
-    local bisButtons = ViewButtons(bisRow, 64, 24, function() return EL:GetBiSPreference() end,
-        function(v) ui().bisView = v UI.bisView = nil end)
-    bisButtons:SetPoint("RIGHT", -14, 0)
-    bisRow.desc:SetPoint("RIGHT", bisButtons, "LEFT", -10, 0)
-    function bisRow:Update() bisButtons:Update() end
-    widgets[#widgets + 1] = bisRow
 
     -- Daten & Gruppe ---------------------------------------------------
     section("SET_SEC_DATA")

@@ -156,6 +156,18 @@ assert(ip.pending, "preview")
 C_Timer.After = function() end
 for _, t in ipairs({ "bis", "import", "dungeon", "raid", "bonus", "plan", "group", "settings" }) do EL:ShowUI(t) end
 
+-- imported lists have no item level: use the best normal sim, not bonus rolls or the vault
+local realLevel = C_Item.GetDetailedItemLevelInfo
+C_Item.GetDetailedItemLevelInfo = function() return 219 end
+local function inst(kind, diff, lvl) return { kind = kind, instanceId = 1400, difficulty = diff, items = { { itemId = 900, pct = 1, dps = 1, ilvl = lvl } } } end
+local prof = EL.db.profiles.x.instances
+prof.r, prof.b, prof.v = inst("raid", "raid-mythic", 334), inst("bonus", "raid-vault-mythic", 344), inst("raid", "raid-mythic-vault", 350)
+EL:InvalidateIndex()
+for _, r in ipairs(EL:GetBiSRows(262, "overall")) do if r.itemId == 103 then eq(r.ilvl, 334, "level from normal sims") end end
+C_Item.GetDetailedItemLevelInfo = realLevel
+prof.r, prof.b, prof.v = nil, nil, nil
+EL:InvalidateIndex()
+
 -- built-in database: wins over imports, knows all specs of the class, expires after 30 days
 ns.BISDATA = { generated = os.time() - 86400, specs = { [262] = { mythicplus = { players = 50, { 103, 80, 334 }, { 105, 40, 0 } } } } }
 rows = EL:GetBiSRows(262, "mythicplus")

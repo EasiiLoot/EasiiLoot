@@ -327,7 +327,9 @@ local function bestSimLevel()
     local best
     local profile = EL:GetActiveProfile()
     for _, inst in pairs(profile and profile.instances or {}) do
-        for _, it in ipairs(inst.items or {}) do
+        -- Bonuswürfe und Great Vault liegen über dem, was der Boss selbst fallen lässt
+        local special = inst.kind == "bonus" or tostring(inst.difficulty):find("vault", 1, true)
+        for _, it in ipairs(special and {} or inst.items or {}) do
             if it.ilvl and it.ilvl > (best or 0) then best = it.ilvl end
         end
     end
