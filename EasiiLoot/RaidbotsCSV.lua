@@ -295,3 +295,43 @@ function EL:DecodeRaidbotsCSV(text)
         reports = reports,
     }
 end
+
+------------------------------------------------------------------------
+-- Itemstufe -> Bonus-IDs
+------------------------------------------------------------------------
+
+-- Die Datei nennt keine Bonus-IDs, ohne sie zeigt der Tooltip die Grundversion des Items.
+-- Diese Boni setzen die Itemstufe fest (Raidbots Static Data, bonuses.json, Stand 12/2026).
+-- Wo es geht, Boni ohne Aufwertungspfad: Welchen Pfad das Item hat, steht nicht in der Datei.
+local ILVL_BONUS = {
+    [246] = 12781, [250] = 12782, [253] = 12783, [256] = 12784, [259] = 12789, [263] = 12790, [266] = 12791,
+    [269] = 12792, [272] = 12797, [276] = 12798, [279] = 12799, [282] = 12800, [285] = 12805, [289] = 12806,
+    [292] = 12807, [295] = 12808, [298] = 12831, [302] = 12832, [305] = 13835, [308] = 13704, [311] = 12839,
+    [315] = 12840, [318] = 13836, [321] = 13706, [324] = 12847, [328] = 12852, [331] = 12853, [334] = 12854,
+    [337] = 12855, [344] = 13848,
+}
+local EPIC = 4786                       -- setzt die Qualität
+local DELTA, MIN_D, MAX_D = 1472, -100, 200 -- Bonus 1472 + n ändert die Itemstufe um n
+
+local function levelOf(itemId, bonus)
+    local fn = C_Item and C_Item.GetDetailedItemLevelInfo
+    if not fn then return nil end
+    local ok, lvl = pcall(fn, "item:" .. itemId .. (bonus and (string.rep(":", 12) .. "1:" .. bonus) or ""))
+    return ok and lvl or nil
+end
+
+-- Bonus-IDs, mit denen der Client das Item auf der gesimmten Stufe zeigt; nil, wenn es nicht geht
+function EL.BonusForIlvl(itemId, ilvl)
+    ilvl = tonumber(ilvl)
+    if not itemId or not ilvl then return nil end
+    local bonus = ILVL_BONUS[ilvl]
+    local level = bonus and levelOf(itemId, bonus)
+    if bonus and (not level or level == ilvl) then return { EPIC, bonus } end
+    -- Unbekannte Stufe, z. B. neue Season: vom Grundwert aus verschieben und nachprüfen
+    local base = levelOf(itemId)
+    local d = base and ilvl - base
+    if d and d ~= 0 and d >= MIN_D and d <= MAX_D and levelOf(itemId, DELTA + d) == ilvl then
+        return { EPIC, DELTA + d }
+    end
+    return nil
+end
