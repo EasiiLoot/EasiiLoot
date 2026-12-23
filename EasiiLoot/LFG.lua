@@ -234,13 +234,23 @@ end
 -- Tooltip
 ------------------------------------------------------------------------
 
+-- Item-Art in der Sprache des Clients, wie der Itemname: "Trinket", "Feet", "Two-Hand" ...
+local function slotLabel(itemId)
+    if not (C_Item and C_Item.GetItemInfoInstant) then return nil end
+    local ok, _, _, _, equipLoc = pcall(C_Item.GetItemInfoInstant, itemId)
+    local text = ok and type(equipLoc) == "string" and equipLoc ~= "" and _G[equipLoc]
+    return type(text) == "string" and text ~= "" and text or nil
+end
+
 local function itemLabel(it)
     local name, quality
     if C_Item and C_Item.GetItemNameByID then name = C_Item.GetItemNameByID(it.itemId) end
     if C_Item and C_Item.GetItemQualityByID then quality = C_Item.GetItemQualityByID(it.itemId) end
     name = name or it.name or ("Item " .. it.itemId)
     local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
-    return color and color.hex and (color.hex .. name .. "|r") or name
+    local label = color and color.hex and (color.hex .. name .. "|r") or name
+    local slot = slotLabel(it.itemId)
+    return slot and (label .. " |cff9a9aa0(" .. slot .. ")|r") or label
 end
 
 local function addTooltip(tt, resultID)

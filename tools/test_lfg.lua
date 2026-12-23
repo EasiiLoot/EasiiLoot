@@ -14,7 +14,9 @@ function LFGListUtil_SetSearchEntryTooltip() end
 C_EncounterJournal = { GetInstanceForGameMap = function(m) return ({ [2521] = 1202, [9000] = 1500 })[m] end }
 function EJ_GetInstanceInfo(id) return ({ [1202] = "Ruby Life Pools", [1030] = "Temple of Sethraliss" })[id] end
 function EJ_GetEncounterInfo(id) return ({ [1] = "Boss Eins", [2] = "Boss Zwei" })[id] end
-C_Item = { GetItemNameByID = function(id) return "Item" .. id end }
+INVTYPE_TRINKET = "Trinket"
+C_Item = { GetItemNameByID = function(id) return "Item" .. id end,
+    GetItemInfoInstant = function(id) return id, "Armor", "", id == 1 and "INVTYPE_TRINKET" or "" end }
 
 local acts = {
     [10] = { fullName = "Ruby Life Pools (Mythic Keystone)", mapID = 2521, difficultyID = 8, isMythicPlusActivity = true },
@@ -105,5 +107,6 @@ local lines = {}
 local tt = { AddLine = function(_, t) lines[#lines + 1] = t end, AddDoubleLine = function(_, a, b) lines[#lines + 1] = a .. " | " .. b end, Show = function(s) s.shown = true end }
 LFGListUtil_SetSearchEntryTooltip(tt, 10)
 assert(tt.shown and #lines == 5, #lines .. " tooltip lines")
+assert(lines[3]:find("Item1 |cff9a9aa0(Trinket)|r", 1, true) and lines[4]:find("^Item2 | "), "item type")
 print("Tooltip:" .. table.concat(lines, "\n  "))
 print("LFG tests passed")
