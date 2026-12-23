@@ -471,6 +471,10 @@ function EL:DecodeImportString(text)
         return nil, L.ERR_VERSION:format(text:match("^(RBDT%d+):"))
     elseif text:sub(1, 1) == "{" then
         body = nil -- rohes JSON (Debug)
+    elseif EL.IsRaidbotsCSV(text) then
+        return self:DecodeRaidbotsCSV(text)
+    elseif EL.MatchReportLink(text) then
+        return nil, L.ERR_LINK
     else
         return nil, L.ERR_PREFIX:format(EL.PREFIX)
     end
@@ -490,6 +494,7 @@ function EL:DecodeImportString(text)
     if not ok or type(data) ~= "table" then
         return nil, L.ERR_JSON:format(tostring(data))
     end
+    if data.simbot or data.sim then return nil, L.ERR_DATA_JSON end
     if tonumber(data.v) ~= 1 then
         return nil, L.ERR_PAYLOAD_VERSION:format(tostring(data.v))
     end
@@ -569,7 +574,9 @@ function EL:Import(text)
     self.db.selected = nil
     self:InvalidateIndex()
     if self.ShareWithGroup then self:ShareWithGroup(2) end
-    return true, L.IMPORT_OK:format(nInst, nItems, name)
+    local msg = L.IMPORT_OK:format(nInst, nItems, name)
+    if (tonumber(data.skipped) or 0) > 0 then msg = msg .. " " .. L.CSV_SKIPPED:format(data.skipped) end
+    return true, msg
 end
 
 function EL:WipeAll()

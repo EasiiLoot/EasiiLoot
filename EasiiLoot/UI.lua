@@ -480,7 +480,9 @@ end
 
 -- Schreibgeschütztes Feld mit dem Discord-Link: WoW kann keine URLs öffnen,
 -- daher Klick = alles markieren, kopieren mit Strg+C.
-local function DiscordField(parent, width)
+-- Feld zum Kopieren einer festen Adresse; getURL liefert den Inhalt (Standard: Discord)
+local function DiscordField(parent, width, getURL)
+    getURL = getURL or function() return EL.DISCORD_URL end
     local box = CreateFrame("Frame", nil, parent)
     box:SetSize(width, 26)
     Fill(box, T.itemRow)
@@ -491,16 +493,17 @@ local function DiscordField(parent, width)
     eb:SetAutoFocus(false)
     eb:SetFont(FONT, 11, "")
     eb:SetTextColor(T.text[1], T.text[2], T.text[3])
-    eb:SetText(EL.DISCORD_URL)
+    eb:SetText(getURL())
     eb:SetCursorPosition(0)
     eb:SetScript("OnTextChanged", function(self)
-        if self:GetText() ~= EL.DISCORD_URL then self:SetText(EL.DISCORD_URL) self:HighlightText() end
+        if self:GetText() ~= getURL() then self:SetText(getURL()) self:HighlightText() end
     end)
     eb:SetScript("OnEditFocusGained", function(self) self:HighlightText() boxBorder:SetColor(T.accent) end)
     eb:SetScript("OnEditFocusLost", function(self) self:HighlightText(0, 0) self:SetCursorPosition(0) boxBorder:SetColor(T.border) end)
     eb:SetScript("OnMouseUp", function(self) self:HighlightText() end)
     eb:SetScript("OnEscapePressed", eb.ClearFocus)
     eb:SetScript("OnEnterPressed", eb.ClearFocus)
+    box.edit = eb
     return box
 end
 
@@ -549,15 +552,62 @@ local function CreateImportPanel(parent)
     pvTitle:SetPoint("TOPLEFT", 0, -6)
     local pvDetails = Text(preview, 12, T.text)
     pvDetails:SetPoint("TOPLEFT", pvTitle, "BOTTOMLEFT", 0, -10)
+    pvDetails:SetPoint("RIGHT", 0, 0)
+    pvDetails:SetWordWrap(true)
     local pvSnippet = Text(preview, 10, T.textDim)
     pvSnippet:SetPoint("TOPLEFT", pvDetails, "BOTTOMLEFT", 0, -10)
     pvSnippet:SetPoint("RIGHT", 0, 0)
     local pvHint = Text(preview, 12, T.accent)
     pvHint:SetPoint("TOPLEFT", pvSnippet, "BOTTOMLEFT", 0, -16)
+    pvHint:SetPoint("RIGHT", 0, 0)
+    pvHint:SetWordWrap(true)
+
+    -- Raidbots-Link: Adresse der data.csv zum Kopieren anbieten
+    local linkURL = ""
+    local linkField = DiscordField(preview, 420, function() return linkURL end)
+    linkField:SetPoint("TOPLEFT", pvTitle, "BOTTOMLEFT", 0, -8)
+    linkField:Hide()
+    local linkHelp = Text(preview, 11, T.text)
+    linkHelp:SetPoint("TOPLEFT", linkField, "BOTTOMLEFT", 0, -8)
+    linkHelp:SetPoint("RIGHT", 0, 0)
+    linkHelp:SetWordWrap(true)
+    linkHelp:Hide()
+    -- Nach Strg+C zurück ins Eingabefeld, damit das nächste Strg+V dort landet
+    linkField.edit:SetScript("OnKeyDown", function(_, key)
+        if key == "C" and (IsControlKeyDown() or (IsMetaKeyDown and IsMetaKeyDown())) then
+            C_Timer.After(0.1, function() if linkField:IsShown() then edit:SetFocus() end end)
+        end
+    end)
+
+    local function setLinkMode(on)
+        linkField:SetShown(on)
+        linkHelp:SetShown(on)
+        pvDetails:SetShown(not on)
+        pvSnippet:SetShown(not on)
+        pvHint:SetShown(not on)
+    end
+
+    local function showLink(reportId)
+        p.pending = nil
+        linkURL = EL.CSVLink(reportId)
+        linkField.edit:SetText(linkURL)
+        linkHelp:SetText(L.LINK_HOWTO)
+        pvTitle:SetTextColor(T.good[1], T.good[2], T.good[3])
+        pvTitle:SetText(L.LINK_DETECTED)
+        setLinkMode(true)
+        preview:Show()
+        placeholder:Hide()
+        linkField.edit:SetFocus()
+    end
 
     local function showPreview(text)
         p.pending = text
-        local data, err = EL:DecodeImportString(text)
+        setLinkMode(false)
+        local data, err, state = EL:DecodeImportString(text)
+        p.pendingCSV = (data and data.fromCSV) or state == "loading"
+        if state == "loading" then
+            C_Timer.After(0.5, function() if p.pending == text then showPreview(text) end end)
+        end
         local kb = string.format("%.1f k", #text / 1000)
         if data then
             local nR, nD = 0, 0
@@ -567,16 +617,16 @@ local function CreateImportPanel(parent)
             end
             local who = type(data.character) == "table" and data.character.name or (UnitName and UnitName("player")) or "?"
             pvTitle:SetTextColor(T.good[1], T.good[2], T.good[3])
-            pvTitle:SetText(L.STR_DETECTED)
+            pvTitle:SetText(data.fromCSV and L.CSV_DETECTED or L.STR_DETECTED)
             pvDetails:SetText(L.STR_DETAILS:format(who, nR, nD, kb))
-            pvHint:SetText(L.STR_READY)
+            pvHint:SetText(data.fromCSV and L.CSV_FOR_SPEC:format(data.character.spec or who) or L.STR_READY)
         else
             pvTitle:SetTextColor(T.accent[1], T.accent[2], T.accent[3])
-            pvTitle:SetText(L.STR_INVALID)
+            pvTitle:SetText(state == "loading" and L.CSV_DETECTED or L.STR_INVALID)
             pvDetails:SetText(err or "")
             pvHint:SetText("")
         end
-        pvSnippet:SetText(text:sub(1, 70) .. (#text > 70 and " ..." or ""))
+        pvSnippet:SetText((text:sub(1, 70):gsub("[\r\n]+", "  ")) .. (#text > 70 and " ..." or ""))
         preview:Show()
         placeholder:Hide()
     end
@@ -588,8 +638,21 @@ local function CreateImportPanel(parent)
         placeholder:Show()
     end
 
-    local function sync(self, userInput)
+    local sync
+    function sync(self, userInput)
         local text = self:GetText()
+        local reportId = userInput and EL.MatchReportLink(text)
+        if reportId and not self.checkPending then
+            -- wie unten: erst im nächsten Frame, falls das Einfügen zeichenweise ankommt
+            self.checkPending = true
+            C_Timer.After(0, function()
+                self.checkPending = nil
+                local id = EL.MatchReportLink(self:GetText())
+                if not id then return sync(self, true) end
+                self:SetText("")
+                showLink(id)
+            end)
+        end
         if userInput and #text > 200 and not self.checkPending then
             -- Einfügen kann zeichenweise ankommen: erst im nächsten Frame übernehmen,
             -- dann Feld leeren (die Vorschau zeigt den Inhalt)
@@ -607,13 +670,13 @@ local function CreateImportPanel(parent)
             end)
         end
         if self.checkPending then return end
-        if text ~= "" and p.pending then
+        if text ~= "" and preview:IsShown() then
             p.pending = nil
             preview:Hide()
         end
         content:SetHeight(math.max(self:GetHeight(), 1))
         scroll:UpdateBar()
-        placeholder:SetShown(text == "" and not p.pending)
+        placeholder:SetShown(text == "" and not preview:IsShown())
     end
     edit:SetScript("OnTextChanged", sync)
     edit:SetScript("OnSizeChanged", function(self) sync(self, false) end)
@@ -711,6 +774,8 @@ local function CreateImportPanel(parent)
     LT(commDesc, function() return L.SET_DISCORD_DESC end)
 
     function p:Refresh()
+        -- Raidbots-Export hängt an der aktiven Spec: Vorschau nach einem Wechsel aktualisieren
+        if p.pending and p.pendingCSV then showPreview(p.pending) end
         local profile = EL:GetActiveProfile()
         if not profile then
             info1:SetText(L.NOTHING_IMPORTED)

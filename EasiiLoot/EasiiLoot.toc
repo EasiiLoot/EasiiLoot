@@ -12,6 +12,7 @@
 
 Locale.lua
 Core.lua
+RaidbotsCSV.lua
 Features.lua
 Group.lua
 UI.lua
