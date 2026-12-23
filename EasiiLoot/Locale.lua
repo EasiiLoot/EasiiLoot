@@ -172,7 +172,7 @@ Locales.de = {
     MM_DRAG = "Ziehen: Button verschieben",
     MM_HIDDEN = "Minimap-Button ausgeblendet. Mit /eloot minimap wieder einblenden.",
     MM_SHOWN = "Minimap-Button eingeblendet.",
-    NO_BOSS = "Set-Teile (Boss unbekannt)",
+    NO_BOSS = "Boss unbekannt",
     MIGRATED = "Daten aus RaidbotsDroptimizer übernommen. Das alte Addon kann jetzt gelöscht werden.",
 }
 
@@ -339,7 +339,7 @@ Locales.en = {
     MM_DRAG = "Drag: move button",
     MM_HIDDEN = "Minimap button hidden. Use /eloot minimap to show it again.",
     MM_SHOWN = "Minimap button shown.",
-    NO_BOSS = "Tier pieces (boss unknown)",
+    NO_BOSS = "Boss unknown",
     MIGRATED = "Data taken over from RaidbotsDroptimizer. You can delete the old addon now.",
 }
 

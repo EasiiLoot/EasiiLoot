@@ -104,7 +104,7 @@ Source: `https://questionablyepic.com/api/getUpgradeReport.php?reportID=<id>`, t
 - `dropType`: `max` (fully upgraded, default) or `drop` (item level as dropped) -> raid/dungeon tab, `bonus` -> bonus roll tab. Dungeon reports without `max` rows use `bonus`, which is the same track there.
 - `dropDifficulty`: raid 0-3 = LFR, normal, heroic, mythic. Dungeon 0-7 = M0, +2, +4, +5, +6, +7, +8, +10. This index is defined by QE Live and has to be checked every season.
 - `baseDps` is derived from `rawDiff / percDiff`. QE Live uses a typical HPS value per spec, so the percentage is the reliable number.
-- The report has no boss. Boss and dungeon come from the Raidbots static data (`encounter-items.json`, `instances.json`), cached for 24 hours. Tier pieces have no boss there and are stored with `encounterId = 0`.
+- The report has no boss. Boss and dungeon come from the Raidbots static data (`encounter-items.json`, `instances.json`), cached for 24 hours. Tier pieces have no boss of their own there: the token that lists the piece in `contains` does (the token with the fewest pieces, so not the any-slot curio). Raid items without any match are stored with `encounterId = 0`.
 - `contentType` is the healing profile (raid or dungeon) used for **all** items. If a raid and a dungeon report are converted together, each tab uses the matching one.
 
 ## Group addon messages

@@ -105,20 +105,21 @@ func TestQEMatchesPython(t *testing.T) {
 		t.Fatalf("Charakter: %+v", r.Character)
 	}
 	p, _ := Decode(r.String)
-	var tier bool
+	var tier, unknown bool
 	for _, rp := range p.Reports {
 		if rp.Metric != "hps" || rp.BaseDPS != 350000 {
 			t.Fatalf("Metrik/Basis: %+v", rp)
 		}
 		for _, it := range rp.Items {
-			tier = tier || (it.ItemID == 1001 && it.EncounterID == 0 && rp.InstanceID == 1320)
+			tier = tier || (it.ItemID == 1001 && it.EncounterID == 2874 && rp.InstanceID == 1320)
+			unknown = unknown || (it.ItemID == 1008 && it.EncounterID == 0 && rp.InstanceID == 1320)
 			if it.ItemID == 1999 {
 				t.Fatal("Handwerk/Tiefen dürfen nicht enthalten sein")
 			}
 		}
 	}
-	if !tier {
-		t.Fatal("Set-Teil ohne Boss fehlt")
+	if !tier || !unknown {
+		t.Fatal("Set-Teil nicht beim Token-Boss oder Item ohne Boss fehlt")
 	}
 }
 

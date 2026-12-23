@@ -59,18 +59,29 @@ func ParseQESource(src string) (string, bool) {
 // StaticData ordnet Items ihrem Boss bzw. Dungeon zu.
 type StaticData struct {
 	items     map[int]obj
+	tokens    map[int]obj // Set-Teil -> Token, das es enthält
 	instNames map[int]string
 	instTypes map[int]string
 	encNames  map[int]string
 }
 
 func NewStaticData(items, instances []interface{}) *StaticData {
-	s := &StaticData{map[int]obj{}, map[int]string{}, map[int]string{}, map[int]string{}}
+	s := &StaticData{map[int]obj{}, map[int]obj{}, map[int]string{}, map[int]string{}, map[int]string{}}
 	for _, raw := range items {
 		it, _ := raw.(map[string]interface{})
 		if id, ok := toInt(it["id"]); ok {
 			if _, seen := s.items[id]; !seen {
 				s.items[id] = it
+			}
+		}
+		// Set-Teile droppen als Token: "contains" nennt die Teile, das Token hat den Boss.
+		// Bei mehreren zählt das Token mit den wenigsten Teilen (nicht das Kuriosum für alle Slots).
+		parts := getArr(it, "contains")
+		for _, p := range parts {
+			if pid, ok := toInt(p); ok {
+				if t, seen := s.tokens[pid]; !seen || len(parts) < len(getArr(t, "contains")) {
+					s.tokens[pid] = it
+				}
 			}
 		}
 	}
@@ -96,7 +107,8 @@ func NewStaticData(items, instances []interface{}) *StaticData {
 
 // source: Instanz und Boss eines Items (loc = "Raid" | "Dungeon")
 func (s *StaticData) source(itemID int, loc string) (inst, enc int, ok bool) {
-	for _, rs := range getArr(s.items[itemID], "sources") {
+	sources := append([]interface{}{}, getArr(s.items[itemID], "sources")...)
+	for _, rs := range append(sources, getArr(s.tokens[itemID], "sources")...) {
 		src, _ := rs.(map[string]interface{})
 		iid, _ := toInt(src["instanceId"])
 		eid, _ := toInt(src["encounterId"])
@@ -238,7 +250,7 @@ func ParseQEReport(reportID string, data obj, static *StaticData, level string) 
 		rows = append(rows, r)
 	}
 
-	// Set-Teile haben in den Static Data keinen Boss: sie kommen zum Raid mit den meisten Items (Boss 0)
+	// Raid-Items ohne bekannten Boss kommen zum Raid mit den meisten Items (Boss 0)
 	count, mainRaid := map[int]int{}, 0
 	for _, r := range rows {
 		if r.loc != "Raid" {

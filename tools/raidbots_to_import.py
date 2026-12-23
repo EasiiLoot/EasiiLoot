@@ -309,8 +309,20 @@ def parse_qe_report(report_id, data, static, level="max"):
             if eid is not None:
                 enc_names.setdefault(eid, enc.get("name"))
 
+    # Set-Teile droppen als Token: "contains" nennt die Teile, das Token hat den Boss.
+    # Bei mehreren zählt das Token mit den wenigsten Teilen (nicht das Kuriosum für alle Slots).
+    tokens = {}
+    for tok in static[0]:
+        parts = tok.get("contains") or []
+        for part in parts:
+            pid = _int(part)
+            if pid is not None and (pid not in tokens or len(parts) < len(tokens[pid]["contains"])):
+                tokens[pid] = tok
+
     def source(item_id, loc):
-        for s in (items_lib.get(item_id) or {}).get("sources") or []:
+        sources = list((items_lib.get(item_id) or {}).get("sources") or [])
+        sources += (tokens.get(item_id) or {}).get("sources") or []
+        for s in sources:
             iid, eid = _int(s.get("instanceId"), 0), _int(s.get("encounterId"), 0)
             if loc == "Raid" and iid > 0 and eid > 0 and inst_types.get(iid) == "raid":
                 return iid, eid
@@ -328,7 +340,7 @@ def parse_qe_report(report_id, data, static, level="max"):
             continue  # Handwerk und Tiefen haben im Addon keinen Reiter
         rows.append((r["dropLoc"], r.get("dropType"), _int(r.get("dropDifficulty"), -1), item_id, _int(r.get("level")), raw, pct))
 
-    # Set-Teile haben in den Static Data keinen Boss: sie kommen zum Raid mit den meisten Items (Boss 0)
+    # Raid-Items ohne bekannten Boss kommen zum Raid mit den meisten Items (Boss 0)
     count, main_raid = {}, None
     for loc, *_rest in rows:
         src = source(_rest[2], loc) if loc == "Raid" else None

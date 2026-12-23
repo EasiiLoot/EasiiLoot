@@ -828,7 +828,7 @@ end
 
 local function encounterName(id, fallback)
     if fallback and fallback ~= "" then return fallback end
-    if id == 0 then return L.NO_BOSS end -- Set-Teile aus QE Live
+    if id == 0 then return L.NO_BOSS end -- QE Live ohne Zuordnung
     if EJ_GetEncounterInfo and id and id > 0 then
         local ok, name = pcall(EJ_GetEncounterInfo, id)
         if ok and name then return name end

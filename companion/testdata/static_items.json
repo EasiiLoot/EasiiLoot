@@ -75,5 +75,44 @@
     "encounterId": 2888
    }
   ]
+ },
+ {
+  "id": 1101,
+  "name": "Test Curio",
+  "sources": [
+   {
+    "instanceId": 1317,
+    "encounterId": 2849
+   }
+  ],
+  "contains": [
+   1001,
+   1108,
+   1109
+  ]
+ },
+ {
+  "id": 1102,
+  "name": "Test Token",
+  "sources": [
+   {
+    "instanceId": 1320,
+    "encounterId": 2874
+   }
+  ],
+  "contains": [
+   1001
+  ]
+ },
+ {
+  "id": 1008,
+  "name": "Test Unknown",
+  "inventoryType": 10,
+  "sources": [
+   {
+    "instanceId": -100,
+    "encounterId": -100
+   }
+  ]
  }
 ]

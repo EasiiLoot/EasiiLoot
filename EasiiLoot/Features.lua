@@ -492,7 +492,7 @@ function EL:BuildWeeklyPlan()
             for id, g in pairs(byEnc) do
                 local n = counts and tonumber(counts[tostring(id)]) or #g.items
                 local ev = n > 0 and sumPct(g.items) / n or 0
-                -- 0 = Set-Teile ohne bekannten Boss (QE Live): nicht als Boss empfehlen
+                -- 0 = Items ohne bekannten Boss (QE Live): nicht als Boss empfehlen
                 if id ~= 0 then
                     plan.bosses[#plan.bosses + 1] = { inst = inst, encounterId = id, name = g.name, ev = ev,
                         best = g.items[1] and g.items[1].pct or 0, n = #g.items }
