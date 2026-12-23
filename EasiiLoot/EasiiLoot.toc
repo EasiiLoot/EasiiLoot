@@ -15,6 +15,7 @@ Core.lua
 RaidbotsCSV.lua
 BiSData.lua
 BiS.lua
+QELive.lua
 Features.lua
 Group.lua
 LFG.lua

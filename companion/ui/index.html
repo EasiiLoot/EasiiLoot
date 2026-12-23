@@ -96,6 +96,7 @@ a{color:var(--accent);cursor:pointer;text-decoration:none} a:hover{text-decorati
         <div class="opts">
           <label class="chk"><input type="checkbox" id="watch" checked><span data-t="WATCH"></span></label>
           <label class="chk"><input type="checkbox" id="autocopy" checked><span data-t="AUTOCOPY"></span></label>
+          <label class="chk"><input type="checkbox" id="qedrop"><span data-t="QEDROP"></span></label>
           <label class="chk"><input type="checkbox" id="replace"><span data-t="REPLACE"></span></label>
         </div>
         <div class="row">
@@ -138,31 +139,35 @@ const L = {
 de:{
   TAGLINE:"Companion", NAV_GEN:"String erzeugen", NAV_HELP:"Anleitung", LANGUAGE:"Sprache",
   SUB_GEN:"Droptimizer-Links einfügen, einen Import-String erzeugen und ingame einfügen.",
-  LINKS:"Raidbots-Droptimizer-Links",
-  PLACEHOLDER:"Einen oder mehrere Links, je einer pro Zeile, z. B.\nhttps://www.raidbots.com/simbot/report/AbCdEf123\nhttps://www.raidbots.com/simbot/report/XyZ987abc",
+  LINKS:"Links von Raidbots (DPS/Tank) oder QE Live (Heiler)",
+  PLACEHOLDER:"Einen oder mehrere Links, je einer pro Zeile, z. B.\nhttps://www.raidbots.com/simbot/report/AbCdEf123\nhttps://questionablyepic.com/live/upgradereport/abcdefhijklm",
   REPLACE:"Alte Daten des Charakters ingame vorher löschen",
-  WATCH:"Kopierte Raidbots-Links automatisch übernehmen und String sofort erzeugen",
+  QEDROP:"QE Live: Itemstufe beim Droppen verwenden statt voll aufgewertet",
+  WATCH:"Kopierte Raidbots- und QE-Live-Links automatisch übernehmen und String sofort erzeugen",
   AUTOCOPY:"Fertigen String automatisch in die Zwischenablage kopieren",
   AUTOCOPIED:" Automatisch kopiert.",
   BTN_CLEAR:"Feld leeren", BTN_PASTE:"Einfügen", BTN_GEN:"String erzeugen", BTN_COPY:"Kopieren", COPIED:"Kopiert!",
   RESULT:"Ergebnis", IMPORT_STRING:"Import-String",
   OUT_PLACEHOLDER:"Hier erscheint der Import-String.",
-  LOADING:"Lade Reports … %d / %d", NO_INPUT:"Bitte mindestens einen Droptimizer-Link einfügen.",
+  LOADING:"Lade Reports … %d / %d", NO_INPUT:"Bitte mindestens einen Link einfügen.",
   DONE:"Fertig: %d Instanzen, %d Upgrades. Kopieren und ingame einfügen.",
   NOTHING:"Kein String erzeugt – keiner der Links lieferte Daten.",
   CHAR:"Charakter", RAID:"Raid", DUNGEON:"Dungeon", BONUS:"Bonusroll", BOSSES:"%d Bosse", BOSS1:"1 Boss", UPGRADES:"%d Upgrades", UPGRADE1:"1 Upgrade", NO_UPGRADES:"keine Upgrades",
-  E_invalid:"Kein gültiger Raidbots-Link.", E_duplicate:"Doppelt – wird nur einmal verwendet.",
+  E_invalid:"Kein gültiger Link von Raidbots oder QE Live.", E_duplicate:"Doppelt – wird nur einmal verwendet.",
   E_fetch:"Report konnte nicht geladen werden (%s). Link prüfen, Report evtl. abgelaufen oder noch nicht fertig.",
   E_notdrop:"Das ist kein Droptimizer-Report (%s).", E_parse:"Report-Daten unlesbar: %s",
+  E_static:"Boss-Zuordnung konnte nicht von Raidbots geladen werden (%s). Bitte später noch einmal versuchen.",
+  E_otherspec:"Gehört zu einer anderen Spezialisierung (%s). Bitte separat erzeugen, das Addon speichert jede Spec einzeln.",
   E_othercharacter:"Gehört zu einem anderen Charakter (%s) – ein String gilt immer nur für einen Charakter. Bitte separat erzeugen.",
   SUB_HELP:"So kommen die Droptimizer-Ergebnisse ins Addon.",
   HELP_STEPS:"Schritte", HELP_NOTES:"Hinweise",
-  STEPS:["Auf <a data-url=\"https://www.raidbots.com/simbot/droptimizer\">raidbots.com</a> einen Droptimizer für Raid und/oder Mythic+ starten.",
+  STEPS:["Auf <a data-url=\"https://www.raidbots.com/simbot/droptimizer\">raidbots.com</a> einen Droptimizer für Raid und/oder Mythic+ starten. <b>Heiler</b> nutzen stattdessen den Upgrade Finder auf <a data-url=\"https://questionablyepic.com/live/upgradefinder\">QE Live</a>.",
          "Wenn der Report fertig ist, den Link aus der Adresszeile kopieren.",
          "Alle Links (Raid, Dungeons, Bonusrolls) hier untereinander einfügen und <b>String erzeugen</b> klicken. Mit aktivierter Überwachung reicht es, den Link im Browser zu kopieren.",
          "<b>Kopieren</b> klicken.",
          "Ingame <code>/eloot import</code> eingeben, mit Strg+V einfügen und <b>Importieren</b> klicken."],
-  NOTES:["Es entsteht immer genau <b>ein</b> String, egal wie viele Links du einfügst.",
+  NOTES:["Ein QE-Live-Link enthält Raid, Dungeons und Bonusrolls zusammen. QE Live bewertet aber entweder für Raid- oder für Dungeon-Heilung. Wer beides genau will, fügt je einen Link ein.",
+         "Es entsteht immer genau <b>ein</b> String, egal wie viele Links du einfügst.",
          "Alle Links müssen zum selben Charakter gehören. Für Twinks einfach einen eigenen String erzeugen.",
          "Neue Daten ersetzen beim Import nur dieselbe Instanz und Schwierigkeit. Mit dem Haken „Alte Daten des Charakters … löschen“ wird ingame vorher alles für diesen Charakter entfernt.",
          "Die App schreibt nichts in den WoW-Ordner und braucht keine Installation."]
@@ -170,31 +175,35 @@ de:{
 en:{
   TAGLINE:"Companion", NAV_GEN:"Create string", NAV_HELP:"Guide", LANGUAGE:"Language",
   SUB_GEN:"Paste Droptimizer links, create one import string and paste it in game.",
-  LINKS:"Raidbots Droptimizer links",
-  PLACEHOLDER:"One or more links, one per line, e.g.\nhttps://www.raidbots.com/simbot/report/AbCdEf123\nhttps://www.raidbots.com/simbot/report/XyZ987abc",
+  LINKS:"Links from Raidbots (DPS/tank) or QE Live (healers)",
+  PLACEHOLDER:"One or more links, one per line, e.g.\nhttps://www.raidbots.com/simbot/report/AbCdEf123\nhttps://questionablyepic.com/live/upgradereport/abcdefhijklm",
   REPLACE:"Delete the character's old data in game first",
-  WATCH:"Pick up copied Raidbots links automatically and create the string right away",
+  QEDROP:"QE Live: use the item level as dropped instead of fully upgraded",
+  WATCH:"Pick up copied Raidbots and QE Live links automatically and create the string right away",
   AUTOCOPY:"Copy the finished string to the clipboard automatically",
   AUTOCOPIED:" Copied automatically.",
   BTN_CLEAR:"Clear", BTN_PASTE:"Paste", BTN_GEN:"Create string", BTN_COPY:"Copy", COPIED:"Copied!",
   RESULT:"Result", IMPORT_STRING:"Import string",
   OUT_PLACEHOLDER:"The import string appears here.",
-  LOADING:"Loading reports … %d / %d", NO_INPUT:"Please paste at least one Droptimizer link.",
+  LOADING:"Loading reports … %d / %d", NO_INPUT:"Please paste at least one link.",
   DONE:"Done: %d instances, %d upgrades. Copy and paste it in game.",
   NOTHING:"No string created – none of the links returned data.",
   CHAR:"Character", RAID:"Raid", DUNGEON:"Dungeon", BONUS:"Bonus roll", BOSSES:"%d bosses", BOSS1:"1 boss", UPGRADES:"%d upgrades", UPGRADE1:"1 upgrade", NO_UPGRADES:"no upgrades",
-  E_invalid:"Not a valid Raidbots link.", E_duplicate:"Duplicate – used only once.",
+  E_invalid:"Not a valid Raidbots or QE Live link.", E_duplicate:"Duplicate – used only once.",
   E_fetch:"Could not load report (%s). Check the link; the report may have expired or not be finished yet.",
   E_notdrop:"This is not a Droptimizer report (%s).", E_parse:"Unreadable report data: %s",
+  E_static:"Could not load the boss list from Raidbots (%s). Please try again later.",
+  E_otherspec:"Belongs to a different spec (%s). Please create it separately, the addon stores each spec on its own.",
   E_othercharacter:"Belongs to a different character (%s) – a string is always for one character. Please create it separately.",
   SUB_HELP:"How Droptimizer results get into the addon.",
   HELP_STEPS:"Steps", HELP_NOTES:"Notes",
-  STEPS:["Start a Droptimizer for raid and/or Mythic+ on <a data-url=\"https://www.raidbots.com/simbot/droptimizer\">raidbots.com</a>.",
+  STEPS:["Start a Droptimizer for raid and/or Mythic+ on <a data-url=\"https://www.raidbots.com/simbot/droptimizer\">raidbots.com</a>. <b>Healers</b> use the Upgrade Finder on <a data-url=\"https://questionablyepic.com/live/upgradefinder\">QE Live</a> instead.",
          "When the report is done, copy the link from the address bar.",
          "Paste all links (raid, dungeons, bonus rolls) here, one per line, and click <b>Create string</b>. With clipboard watching on, just copy the link in your browser.",
          "Click <b>Copy</b>.",
          "In game type <code>/eloot import</code>, paste with Ctrl+V and click <b>Import</b>."],
-  NOTES:["You always get exactly <b>one</b> string, no matter how many links you paste.",
+  NOTES:["A QE Live link contains raid, dungeons and bonus rolls together, but QE Live rates items for either raid or dungeon healing. For exact values in both, paste one link of each.",
+         "You always get exactly <b>one</b> string, no matter how many links you paste.",
          "All links must belong to the same character. For alts, just create a separate string.",
          "On import, new data only replaces the same instance and difficulty. With “Delete the character\'s old data” ticked, everything for this character is removed in game first.",
          "The app writes nothing into your WoW folder and needs no installation."]
@@ -229,6 +238,7 @@ document.addEventListener("click", e => { const a = e.target.closest("a[data-url
 const links = $("#links");
 links.oninput = () => save("links", links.value);
 $("#replace").onchange = () => save("replace", $("#replace").checked ? "1" : "0");
+$("#qedrop").onchange = () => save("qedrop", $("#qedrop").checked ? "1" : "0");
 $("#watch").onchange = () => save("watch", $("#watch").checked ? "1" : "0");
 $("#autocopy").onchange = () => save("autocopy", $("#autocopy").checked ? "1" : "0");
 let busy = false, pending = false, autoRun = false;
@@ -253,7 +263,7 @@ $("#go").onclick = () => {
   busy = true; $("#go").disabled = true; $("#copy").disabled = true; $("#out").value = "";
   last = null; $("#resultcard").classList.add("hidden");
   window.elProgress(0, 0);
-  elGenerate(links.value, $("#replace").checked);
+  elGenerate(links.value, $("#replace").checked, $("#qedrop").checked ? "drop" : "max");
 };
 window.elProgress = (d, t) => setStatus(fmt(T("LOADING"), d, t));
 window.elResult = async r => {
@@ -300,6 +310,7 @@ links.focus();
     if (st.lang === "de" || st.lang === "en") { lang = st.lang; applyLang(); }
     if (st.links && !links.value) links.value = st.links;
     $("#replace").checked = st.replace === "1";
+    $("#qedrop").checked = st.qedrop === "1";
     $("#watch").checked = st.watch !== "0";
     $("#autocopy").checked = st.autocopy !== "0";
     if (window.elWatchStart) elWatchStart();

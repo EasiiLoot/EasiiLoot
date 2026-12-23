@@ -1,7 +1,8 @@
-EasiiLoot Companion v1.2.0 (portable, no installation)
+EasiiLoot Companion v1.3.0 (portable, no installation)
 
 1. Start EasiiLoot-Companion.exe (it can live in any folder, e.g. your desktop).
 2. Paste your Raidbots Droptimizer links (one per line, raid and dungeons mixed).
+   Healers: paste the link of your QE Live Upgrade Finder report instead.
 3. "Create string" -> "Copy".
 4. In game: /eloot import -> Ctrl+V -> Import.
 

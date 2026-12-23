@@ -7,6 +7,7 @@ local L = ns.L
 local NEWS_VERSION = "1.1.0"
 local NEWS = {
     { icon = "Interface\\Icons\\INV_Inscription_Scroll",                key = "IMPORT" },
+    { icon = "Interface\\Icons\\Spell_Holy_FlashHeal",                  key = "HEAL" },
     { icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01",               key = "BIS" },
     { icon = "Interface\\Icons\\Achievement_GuildPerk_EverybodysFriend", key = "LFG" },
     { icon = "Interface\\Icons\\INV_Misc_Coin_02",                      key = "ROLLS" },

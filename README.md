@@ -2,17 +2,17 @@
 
 **Raidbots Droptimizer results in World of Warcraft.** EasiiLoot shows your best expected upgrade for every dungeon, raid boss and bonus roll directly in game, so you know where to spend your keys and your time.
 
-> Addon v1.1.0, Companion v1.2.0. Retail only. Questions, bugs and ideas: [EasiiLoot Discord](https://discord.gg/kCBU3ZPDMb).
+> Addon v1.1.0, Companion v1.3.0. Retail only. Questions, bugs and ideas: [EasiiLoot Discord](https://discord.gg/kCBU3ZPDMb).
 
 ## How it works
 
-1. Run a [Raidbots](https://www.raidbots.com) Droptimizer for your raid and/or Mythic+ dungeons.
+1. Run a [Raidbots](https://www.raidbots.com) Droptimizer for your raid and/or Mythic+ dungeons. Healers run the Upgrade Finder on [QE Live](https://questionablyepic.com/live/upgradefinder) instead.
 2. Paste the report links into the **EasiiLoot Companion** (Windows app). It builds one import string and copies it for you.
 3. In game: `/eloot import`, paste, **Import**.
 
 The Companion never writes into your WoW folder. It only produces a string to copy.
 
-**Without the Companion:** paste the report link into the import field. EasiiLoot shows you the address of the report's `data.csv`. Open it in your browser, copy the whole page and paste it into the same field. Do this once per report, logged in on the simmed character and spec, because the file names neither spec nor realm.
+**Without the Companion:** paste the report link into the import field. EasiiLoot shows you the address of the report's `data.csv`. Open it in your browser, copy the whole page and paste it into the same field. Do this once per report, logged in on the simmed character and spec, because the file names neither spec nor realm. QE Live links work the same way and already contain spec and realm.
 
 ## Features
 
@@ -80,7 +80,7 @@ Bump `## Version` in `EasiiLoot/EasiiLoot.toc` (and the Companion version in `co
 
 ## Not affiliated
 
-EasiiLoot is a fan project. It is not affiliated with or endorsed by Raidbots or Blizzard Entertainment.
+EasiiLoot is a fan project. It is not affiliated with or endorsed by Raidbots, QE Live or Blizzard Entertainment.
 
 ## License
 

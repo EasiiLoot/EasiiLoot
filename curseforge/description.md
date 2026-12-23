@@ -1,10 +1,10 @@
 # EasiiLoot
 
-See your Raidbots Droptimizer results in game. EasiiLoot shows the best expected upgrade for every Mythic+ dungeon, raid boss and bonus roll, so you know which key to run and which boss matters for you this week.
+See your Raidbots Droptimizer or QE Live results in game. EasiiLoot shows the best expected upgrade for every Mythic+ dungeon, raid boss and bonus roll, so you know which key to run and which boss matters for you this week.
 
 ## How it works
 
-1. Run a [Raidbots](https://www.raidbots.com) Droptimizer for your raid and/or Mythic+ dungeons.
+1. Run a [Raidbots](https://www.raidbots.com) Droptimizer for your raid and/or Mythic+ dungeons. Healers run the Upgrade Finder on [QE Live](https://questionablyepic.com/live/upgradefinder) instead.
 2. In game, log in on the character you simmed, switch to that spec, type `/eloot import` and paste the report link. EasiiLoot shows you the address of the page to copy.
 3. Open that address in your browser, copy the whole page (Ctrl+A, Ctrl+C), paste it into the same field and click **Import**.
 
@@ -49,4 +49,4 @@ See your Raidbots Droptimizer results in game. EasiiLoot shows the best expected
 
 Bug reports and ideas are welcome on [GitHub Issues](https://github.com/EasiiLoot/EasiiLoot/issues) or on the [EasiiLoot Discord](https://discord.gg/kCBU3ZPDMb). EasiiLoot is open source under the MIT license.
 
-EasiiLoot is a fan project and is not affiliated with or endorsed by Raidbots or Blizzard Entertainment.
+EasiiLoot is a fan project and is not affiliated with or endorsed by Raidbots, QE Live or Blizzard Entertainment.

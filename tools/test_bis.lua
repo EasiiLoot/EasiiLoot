@@ -64,7 +64,7 @@ function EJ_GetInstanceInfo(id) return "Instance" .. id end
 function EJ_GetEncounterInfo(id) return "Boss" .. id end
 
 local ns = {}
-for _, f in ipairs({ "Locale", "Core", "RaidbotsCSV", "BiSData", "BiS", "Features", "Group", "UI" }) do
+for _, f in ipairs({ "Locale", "Core", "RaidbotsCSV", "BiSData", "BiS", "QELive", "Features", "Group", "UI" }) do
     assert(loadfile("EasiiLoot/" .. f .. ".lua"))("EasiiLoot", ns)
 end
 local EL, L = ns.EL, ns.L

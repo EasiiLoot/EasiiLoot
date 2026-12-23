@@ -63,7 +63,7 @@ session({ ui = {}, profiles = { a = { instances = {} } } }) fire("PLAYER_ENTERIN
 
 -- every text exists in both languages
 for lang, t in pairs(ns.Locales) do
-    for _, k in ipairs({ "TITLE", "SUB", "OPEN", "CLOSE", "IMPORT", "BIS", "LFG", "ROLLS" }) do
+    for _, k in ipairs({ "TITLE", "SUB", "OPEN", "CLOSE", "IMPORT", "HEAL", "BIS", "LFG", "ROLLS" }) do
         assert(t["NEWS_" .. k], lang .. " " .. k)
     end
 end
