@@ -18,7 +18,7 @@ The Companion never writes into your WoW folder. It only produces a string to co
 
 - **Dungeons & Raids:** best upgrade per dungeon and per raid boss, sorted by gain, with item list, tooltip and shift-click links. Dungeon teleport buttons right next to each dungeon.
 - **Bonus rolls:** separate tab for the Raidbots bonus roll Droptimizer.
-- **BiS list:** paste the import string for your spec from [keystoneloot.io](https://keystoneloot.io) into the import field. There are three lists per spec (overall, M+, raid); the settings decide which one marks items as BiS in the addon and in tooltips. The tab shows slot, source and what you still need. EasiiLoot ships no BiS data itself.
+- **BiS list:** the most worn items of top players for your spec, calculated from Blizzard's Battle.net API. There are three lists per spec (overall, M+, raid); the settings decide which one marks items as BiS in the addon and in tooltips. The tab shows slot, source and what you still need. See [docs/BIS.md](docs/BIS.md).
 - **Tooltips:** every item with a simulated upgrade shows "EasiiLoot expected upgrade +x %" everywhere (loot window, Adventure Guide, chat links, bags).
 - **Loot alerts:** a popup when an upgrade for you drops, for you or someone in your group, with a ready-to-send whisper.
 - **Weekly plan:** average gain per drop and Great Vault expectation.

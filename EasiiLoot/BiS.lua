@@ -1,6 +1,10 @@
--- EasiiLoot – BiS-Listen aus einem KeystoneLoot-Import-String
+-- EasiiLoot – BiS-Listen
 --
--- Das Addon bringt selbst keine BiS-Daten mit. Der Spieler kopiert die Liste seiner Spec auf
+-- Hauptquelle ist die eigene Datenbank (BiSData.lua): was Topspieler jeder Spec tragen, berechnet
+-- von tools/bis/collect.py aus der Battle.net-API. Blizzard verlangt, dass solche Daten höchstens
+-- 30 Tage alt sind, danach zeigt das Addon sie nicht mehr an.
+--
+-- Rückfall ohne Datenbank: Der Spieler kopiert die Liste seiner Spec auf
 -- keystoneloot.io ("Import-String kopieren") und fügt sie im Import-Feld ein. Das Format ist
 -- dort für andere Addons dokumentiert (keystoneloot.io/en/developers):
 --   KeystoneLoot:v3,<Base64( zlib( JSON ) )>   JSON = { "<specId>": [ { itemId, tier, bonusIds, ... } ] }
@@ -132,7 +136,15 @@ end
 -- Specs mit importierter Liste, aktuelle Spec zuerst
 function EL:GetBiSSpecs()
     local list, cur = {}, self:GetCurrentSpecId()
-    for specId in pairs(self.db and self.db.bis or {}) do list[#list + 1] = specId end
+    if self:HasBiSDatabase() then
+        -- alle Specs der eigenen Klasse
+        local class = UnitClass and select(2, UnitClass("player"))
+        for specId, page in pairs(PAGES) do
+            if class and page:match("^(%a+)/") == class:lower() then list[#list + 1] = specId end
+        end
+    else
+        for specId in pairs(self.db and self.db.bis or {}) do list[#list + 1] = specId end
+    end
     table.sort(list, function(a, b)
         if (a == cur) ~= (b == cur) then return a == cur end
         return a < b
@@ -168,7 +180,35 @@ function EL:GetBiSPreference()
     return self.db and self.db.ui.bisView or "overall"
 end
 
+local MAX_AGE = 30 * 86400
+local builtin                   -- [specId][view] = { updated, items, players }
+
+local function builtinLists()
+    local data = ns.BISDATA
+    if type(data) ~= "table" or (time() - (data.generated or 0)) > MAX_AGE then return {} end
+    if builtin then return builtin end
+    builtin = {}
+    for specId, views in pairs(data.specs or {}) do
+        builtin[specId] = {}
+        for view, raw in pairs(views) do
+            local items = {}
+            for _, e in ipairs(raw) do
+                items[#items + 1] = { itemId = e[1], share = e[2], ilvl = (e[3] or 0) > 0 and e[3] or nil, tier = TIER_BIS }
+            end
+            builtin[specId][view] = { updated = data.generated, items = items, players = raw.players }
+        end
+    end
+    return builtin
+end
+
+function EL:HasBiSDatabase() return next(builtinLists()) ~= nil end
+
+-- Datenbank im Addon, aber zu alt: Der Spieler braucht ein Update
+function EL:IsBiSDatabaseExpired() return ns.BISDATA ~= nil and not self:HasBiSDatabase() end
+
 function EL:GetBiSList(specId, view)
+    local own = specId and builtinLists()[specId]
+    if own then return own[view] end
     local lists = specId and self.db and self.db.bis and self.db.bis[specId]
     return lists and lists[view] or nil
 end
@@ -273,6 +313,27 @@ local function isSetItem(itemId)
     return (select(16, C_Item.GetItemInfo(itemId))) ~= nil
 end
 
+-- Importierte Listen nennen keine Itemstufe, ihre Bonus-IDs sind bei Drops nur Etiketten. Damit der
+-- Tooltip nicht die Grundstufe zeigt, gilt dann die höchste Stufe aus den eigenen Sims.
+local function shownLevel(it)
+    local fn = C_Item and C_Item.GetDetailedItemLevelInfo
+    if not fn then return math.huge end
+    local b = it.bonusIds or {}
+    local ok, lvl = pcall(fn, "item:" .. it.itemId .. string.rep(":", 12) .. #b .. ":" .. table.concat(b, ":"))
+    return ok and lvl or math.huge
+end
+
+local function bestSimLevel()
+    local best
+    local profile = EL:GetActiveProfile()
+    for _, inst in pairs(profile and profile.instances or {}) do
+        for _, it in ipairs(inst.items or {}) do
+            if it.ilvl and it.ilvl > (best or 0) then best = it.ilvl end
+        end
+    end
+    return best
+end
+
 -- Rückgabe: rows, "loading" | "partial" | nil
 -- row = { itemId, bonusIds, tier, order, slot, source, owned (Itemlevel), upgrade (Sim-Eintrag) }
 function EL:GetBiSRows(specId, view)
@@ -282,6 +343,7 @@ function EL:GetBiSRows(specId, view)
     local ownSpec = specId == self:GetCurrentSpecId()
     local ownedItems = self:GetOwnedItems()
     local rows, catalyst = {}, {}
+    local simLevel = bestSimLevel()
     for i, it in ipairs(list.items) do
         local equipLoc = instantInfo(it.itemId)
         local order = SLOTS[equipLoc or ""] or 99
@@ -296,9 +358,15 @@ function EL:GetBiSRows(specId, view)
                 src = { instanceId = up.inst.instanceId, name = up.inst.name, encounterId = up.item.encounterId,
                     encounter = up.item.encounter, raid = raid }
             end
+            local bonus, ilvl = it.bonusIds, it.ilvl
+            if up then
+                bonus, ilvl = up.item.bonusIds, up.item.ilvl
+            elseif not ilvl and simLevel and shownLevel(it) < simLevel - 60 then
+                bonus, ilvl = nil, simLevel
+            end
             rows[#rows + 1] = {
-                index = i, itemId = it.itemId, tier = it.tier, order = order,
-                bonusIds = up and up.item.bonusIds or it.bonusIds, ilvl = up and up.item.ilvl or nil,
+                index = i, itemId = it.itemId, tier = it.tier, order = order, share = it.share,
+                bonusIds = bonus, ilvl = ilvl,
                 slot = equipLoc and _G[equipLoc] or "", upgrade = up, owned = ownedItems[it.itemId],
                 source = self:FormatSource(src),
             }

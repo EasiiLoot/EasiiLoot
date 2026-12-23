@@ -1,0 +1,3 @@
+-- Placeholder without data. The packaged addon gets the file built by tools/bis/collect.py.
+local _, ns = ...
+ns.BISDATA = nil

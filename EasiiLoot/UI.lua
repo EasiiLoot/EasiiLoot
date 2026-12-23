@@ -1464,18 +1464,17 @@ local function CreateBiSPanel(parent)
     toImport:SetScript("OnClick", function() UI:SelectTab("import") end)
 
     local function shownSpec()
-        local lists = EL.db.bis or {}
         local cur = EL:GetCurrentSpecId()
         -- Nach einem Spec-Wechsel wieder die eigene Spec zeigen
         if p.lastSpec ~= cur then p.lastSpec, p.specId = cur, nil end
-        if p.specId and lists[p.specId] then return p.specId end
+        if p.specId then return p.specId end
         return cur
     end
 
     -- Specs zum Umschalten: alle mit Liste, dazu die aktuelle
     local function choices()
         local specs, cur = EL:GetBiSSpecs(), EL:GetCurrentSpecId()
-        if cur and not (EL.db.bis and EL.db.bis[cur]) then table.insert(specs, 1, cur) end
+        if cur and not tContains(specs, cur) then table.insert(specs, 1, cur) end
         return specs
     end
     specBtn:SetScript("OnClick", function(b)
@@ -1556,7 +1555,12 @@ local function CreateBiSPanel(parent)
         note:SetShown(list ~= nil)
         progress:SetText("")
         if not list then
-            emptyTitle:SetText(L.BIS_EMPTY:format(EL:GetBiSViewLabel(view), label))
+            emptyTitle:SetText(EL:IsBiSDatabaseExpired() and L.BIS_EXPIRED or L.BIS_EMPTY:format(EL:GetBiSViewLabel(view), label))
+            -- Mit Datenbank gibt es nichts zu importieren, dann hat die Spec nur zu wenige Spieler
+            local manual = not EL:HasBiSDatabase()
+            howto:SetShown(manual)
+            urlField:SetShown(manual)
+            toImport:SetShown(manual)
             url = EL:GetBiSURL(specId, view)
             urlField.edit:SetText(url)
             urlField.edit:SetCursorPosition(0)
@@ -1579,7 +1583,7 @@ local function CreateBiSPanel(parent)
             r.name:SetText((name or ("Item " .. e.itemId)) .. (extra and ("  |cff8a8a90" .. extra .. "|r") or ""))
             local c = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
             if c then r.name:SetTextColor(c.r, c.g, c.b) else r.name:SetTextColor(T.text[1], T.text[2], T.text[3]) end
-            r.source:SetText(e.source or "")
+            r.source:SetText((e.source or "") .. (e.share and ((e.source and " · " or "") .. L.BIS_SHARE:format(e.share)) or ""))
             if e.tier == 3 then
                 total = total + 1
                 if e.owned then have = have + 1 end
@@ -1600,7 +1604,9 @@ local function CreateBiSPanel(parent)
             y = y + ROW_H + 1
         end
         progress:SetText(L.BIS_PROGRESS:format(have, total))
-        note:SetText(state == "loading" and L.BIS_LOADING or state == "partial" and L.BIS_PARTIAL or L.BIS_SOURCE:format(fmtDate(list.updated)))
+        note:SetText(state == "loading" and L.BIS_LOADING or state == "partial" and L.BIS_PARTIAL
+            or list.players and L.BIS_SOURCE_DB:format(list.players, fmtDate(list.updated))
+            or L.BIS_SOURCE:format(fmtDate(list.updated)))
         content:SetHeight(math.max(y, 1))
         scroll:UpdateBar()
         if state == "loading" and not self.retry then
@@ -2329,7 +2335,7 @@ function EL:ShowUI(tab)
     if blockedByCombat() then return end
     if not self.db then self:InitDB() end
     local f = UI:Ensure()
-    if self.db.bis then self:PreloadBiSSources() end
+    if self.db.bis or self:HasBiSDatabase() then self:PreloadBiSSources() end
     f:Show()
     if tab then UI:SelectTab(tab) end
 end

@@ -23,6 +23,8 @@ UIParent, GameTooltip = widget(), widget()
 StaticPopupDialogs, SlashCmdList, UISpecialFrames = {}, {}, {}
 tinsert, time, date = table.insert, os.time, os.date
 function wipe(t) for k in pairs(t) do t[k] = nil end end
+function UnitClass() return "Shaman", "SHAMAN", 7 end
+function tContains(t, v) for _, x in ipairs(t) do if x == v then return true end end return false end
 function GetLocale() return "enUS" end
 function UnitName() return "Testchar" end
 function GetNormalizedRealmName() return "Testrealm" end
@@ -62,7 +64,7 @@ function EJ_GetInstanceInfo(id) return "Instance" .. id end
 function EJ_GetEncounterInfo(id) return "Boss" .. id end
 
 local ns = {}
-for _, f in ipairs({ "Locale", "Core", "RaidbotsCSV", "BiS", "Features", "Group", "UI" }) do
+for _, f in ipairs({ "Locale", "Core", "RaidbotsCSV", "BiSData", "BiS", "Features", "Group", "UI" }) do
     assert(loadfile("EasiiLoot/" .. f .. ".lua"))("EasiiLoot", ns)
 end
 local EL, L = ns.EL, ns.L
@@ -153,6 +155,19 @@ after()
 assert(ip.pending, "preview")
 C_Timer.After = function() end
 for _, t in ipairs({ "bis", "import", "dungeon", "raid", "bonus", "plan", "group", "settings" }) do EL:ShowUI(t) end
+
+-- built-in database: wins over imports, knows all specs of the class, expires after 30 days
+ns.BISDATA = { generated = os.time() - 86400, specs = { [262] = { mythicplus = { players = 50, { 103, 80, 334 }, { 105, 40, 0 } } } } }
+rows = EL:GetBiSRows(262, "mythicplus")
+eq(rows[1].itemId, 103, "database item") eq(rows[1].share, 80, "share") eq(rows[1].ilvl, 334, "level") eq(rows[2].ilvl, nil, "no level")
+eq(EL:GetBiSList(262, "raid"), nil, "imports hidden once there is a database")
+eq(select(2, EL:GetBiSTier(103)), "mythicplus", "fallback to an existing view")
+eq(#EL:GetBiSSpecs(), 3, "all shaman specs") eq(EL:GetBiSSpecs()[1], 262, "current spec first")
+for _, v in ipairs({ "mythicplus", "raid" }) do EL.UI.bisView = v EL:ShowUI("bis") end
+ns.BISDATA.generated = os.time() - 31 * 86400
+eq(EL:HasBiSDatabase(), false, "expired") eq(EL:IsBiSDatabaseExpired(), true, "expired note")
+EL:ShowUI("bis")
+ns.BISDATA = nil
 
 -- errors, wipe
 eq(select(2, EL:Import("KeystoneLoot:v2,abc")), L.BIS_ERR_VERSION, "old version")
