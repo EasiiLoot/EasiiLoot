@@ -6,7 +6,7 @@
 
 ## How it works
 
-1. Run a [Raidbots](https://www.raidbots.com) Droptimizer for your raid and/or Mythic+ dungeons.
+1. Run a [Raidbots](https://www.raidbots.com) Droptimizer for your raid and/or Mythic+ dungeons. Healers run the Upgrade Finder on [QE Live](https://questionablyepic.com/live/upgradefinder) instead.
 2. Paste the report links into the **EasiiLoot Companion** (Windows app). It builds one import string and copies it for you.
 3. In game: `/eloot import`, paste, **Import**.
 
@@ -71,7 +71,7 @@ Bump `## Version` in `EasiiLoot/EasiiLoot.toc` (and the Companion version in `co
 
 ## Not affiliated
 
-EasiiLoot is a fan project. It is not affiliated with or endorsed by Raidbots or Blizzard Entertainment.
+EasiiLoot is a fan project. It is not affiliated with or endorsed by Raidbots, QE Live or Blizzard Entertainment.
 
 ## License
 

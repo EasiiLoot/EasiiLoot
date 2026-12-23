@@ -91,7 +91,7 @@ local function addTooltipLines(tt, itemId, link)
     local a = ACCENT
     tt:AddLine(" ")
     tt:AddDoubleLine("|c" .. ns.accentHex .. "EasiiLoot|r  " .. L.TT_UPGRADE,
-        string.format("%s  (+%s DPS)", fmtPct(e.item.pct), EL.FormatNumber and EL.FormatNumber(e.item.dps) or math.floor(e.item.dps or 0)),
+        string.format("%s  (+%s %s)", fmtPct(e.item.pct), EL.FormatNumber and EL.FormatNumber(e.item.dps) or math.floor(e.item.dps or 0), EL.MetricLabel(e.inst)),
         1, 1, 1, a[1], a[2], a[3])
     tt:AddLine(sourceText(e), 0.6, 0.6, 0.63)
     local prof = EL:GetActiveProfile()
@@ -492,8 +492,11 @@ function EL:BuildWeeklyPlan()
             for id, g in pairs(byEnc) do
                 local n = counts and tonumber(counts[tostring(id)]) or #g.items
                 local ev = n > 0 and sumPct(g.items) / n or 0
-                plan.bosses[#plan.bosses + 1] = { inst = inst, encounterId = id, name = g.name, ev = ev,
-                    best = g.items[1] and g.items[1].pct or 0, n = #g.items }
+                -- 0 = Set-Teile ohne bekannten Boss (QE Live): nicht als Boss empfehlen
+                if id ~= 0 then
+                    plan.bosses[#plan.bosses + 1] = { inst = inst, encounterId = id, name = g.name, ev = ev,
+                        best = g.items[1] and g.items[1].pct or 0, n = #g.items }
+                end
             end
         elseif inst.kind == "bonus" and (inst.bestPct or 0) > (plan.bonus and plan.bonus.best or 0) then
             plan.bonus = { inst = inst, best = inst.bestPct, item = inst.items[1] }

@@ -828,6 +828,7 @@ end
 
 local function encounterName(id, fallback)
     if fallback and fallback ~= "" then return fallback end
+    if id == 0 then return L.NO_BOSS end -- Set-Teile aus QE Live
     if EJ_GetEncounterInfo and id and id > 0 then
         local ok, name = pcall(EJ_GetEncounterInfo, id)
         if ok and name then return name end
@@ -1067,7 +1068,7 @@ local function CreateListPanel(parent, kind)
             GameTooltip:AddLine(" ")
             local a = T.accent
             GameTooltip:AddDoubleLine(L.TT_UPGRADE,
-                string.format("+%s DPS (%s)", fmtNumber(r.item.dps), fmtPct(r.item.pct)), a[1], a[2], a[3], 1, 1, 1)
+                string.format("+%s %s (%s)", fmtNumber(r.item.dps), r.metric or "DPS", fmtPct(r.item.pct)), a[1], a[2], a[3], 1, 1, 1)
             if r.item.ilvl then
                 GameTooltip:AddDoubleLine(L.TT_ILVL, tostring(r.item.ilvl), a[1], a[2], a[3], 1, 1, 1)
             end
@@ -1115,6 +1116,7 @@ local function CreateListPanel(parent, kind)
         local hideOwned = EL.db.ui.hideOwned
         self.ownBtn.text:SetText((hideOwned and "|c" .. ns.accentHex .. "[x]|r " or "[  ] ") .. L.OPT_OWNED:upper())
         self.ownBtn:SetWidth(self.ownBtn.text:GetStringWidth() + 2)
+        local metric -- "DPS" | "HPS" der gerade gezeichneten Instanz
         local function addGroup(key, title, sub, items, best, portId, showBoss, bossId)
             if hideOwned then
                 local keep = {}
@@ -1174,6 +1176,7 @@ local function CreateListPanel(parent, kind)
                     ni = ni + 1
                     local r = self:GetItemRow(ni)
                     r.item = it
+                    r.metric = metric
                     local name, _, quality, icon = getItemDisplay(it)
                     if not name then requestItem(it.itemId) end
                     r.icon:SetTexture(icon)
@@ -1225,6 +1228,7 @@ local function CreateListPanel(parent, kind)
             -- Raids: pro Raid eine Überschrift, Bosse nach Upgrade sortiert.
             -- Dungeons: eine gemeinsame Überschrift, Dungeons mit Port-Icon.
             local dungeons = {}
+            metric = EL.MetricLabel(list[1])
             for _, inst in ipairs(list) do
                 if inst.source == "dungeon" then
                     dungeons[#dungeons + 1] = inst
@@ -1256,6 +1260,7 @@ local function CreateListPanel(parent, kind)
             return
         end
         for _, inst in ipairs(list) do
+            metric = EL.MetricLabel(inst)
             if self.kind == "raid" then
                 addSection(EL:GetInstanceName(inst), EL.DifficultyLabel(inst.difficulty), #inst.items > 0, inst.bestPct)
                 for _, g in ipairs(buildBossGroups(inst)) do

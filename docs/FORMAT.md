@@ -30,7 +30,7 @@ RBDT1:<Base64( zlib( UTF-8 JSON ) )>
       "instanceId": 1296,          // required: Encounter Journal instance ID (same as Raidbots)
       "instanceName": "…",         // optional, otherwise EJ_GetInstanceInfo
       "difficulty": "raid-mythic", // Raidbots difficulty, e.g. raid-normal/heroic/mythic, mythic-plus-10
-      "baseDps": 1000000.0,        // DPS of current gear (sim.players[0].collected_data.dps.mean)
+      "baseDps": 1000000.0,        // DPS (HPS for healers) of current gear (sim.players[0].collected_data.dps.mean)
       "metric": "dps",             // optional (dps/hps)
       "simmedAt": 1797110000,      // optional, from simbot.date; "data is X days old" warning
       "itemCount": 40,             // optional, loot pool size for the weekly plan
@@ -94,6 +94,18 @@ WoW reads SavedVariables only on login or `/reload` and overwrites the file on l
 - Negative `encounterId` (trash) is skipped.
 - `bonusIds` come from `itemLibrary[].bonus_id`, matched by itemId + raw instanceId/encounterId of the row + difficulty + ilvl.
 - Bonus roll reports: instance `-101`, difficulty `bonus-roll-…`. Dungeon rows look like `-1/<dungeonInstanceId>/dungeon-mythic-weekly10/<itemId>/<ilvl>`; the converter then sets `instanceId = <dungeonInstanceId>` and `encounterId = 0`.
+
+## Mapping QE Live upgrade reports -> payload (healers)
+
+Source: `https://questionablyepic.com/api/getUpgradeReport.php?reportID=<id>`, the endpoint QE Live's own report page uses. The link is `questionablyepic.com/live/upgradereport/<id>` (12 lowercase letters).
+
+- The body is a JSON string that contains JSON again, so it is decoded twice. Unknown IDs return `{"status": "Report not found"}`.
+- `results[]`: `item`, `level`, `dropLoc` (`Raid`/`Dungeon`, `Crafted` and `Delves` are skipped), `dropType`, `dropDifficulty`, `rawDiff` (HPS) -> `dps`, `percDiff` (already percent) -> `pct`. `metric` is `"hps"`.
+- `dropType`: `max` (fully upgraded, default) or `drop` (item level as dropped) -> raid/dungeon tab, `bonus` -> bonus roll tab. Dungeon reports without `max` rows use `bonus`, which is the same track there.
+- `dropDifficulty`: raid 0-3 = LFR, normal, heroic, mythic. Dungeon 0-7 = M0, +2, +4, +5, +6, +7, +8, +10. This index is defined by QE Live and has to be checked every season.
+- `baseDps` is derived from `rawDiff / percDiff`. QE Live uses a typical HPS value per spec, so the percentage is the reliable number.
+- The report has no boss. Boss and dungeon come from the Raidbots static data (`encounter-items.json`, `instances.json`), cached for 24 hours. Tier pieces have no boss there and are stored with `encounterId = 0`.
+- `contentType` is the healing profile (raid or dungeon) used for **all** items. If a raid and a dungeon report are converted together, each tab uses the matching one.
 
 ## Group addon messages
 

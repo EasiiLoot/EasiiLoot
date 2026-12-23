@@ -22,7 +22,7 @@ type SourceResult struct {
 	Input     string          `json:"input"`
 	ReportID  string          `json:"reportId"`
 	OK        bool            `json:"ok"`
-	ErrCode   string          `json:"errCode,omitempty"` // invalid | duplicate | fetch | notdrop | parse | othercharacter
+	ErrCode   string          `json:"errCode,omitempty"` // invalid | duplicate | fetch | notdrop | parse | static | othercharacter | otherspec
 	ErrDetail string          `json:"errDetail,omitempty"`
 	Character Character       `json:"character"`
 	Reports   []ReportSummary `json:"reports"`
@@ -37,7 +37,11 @@ type GenResult struct {
 }
 
 // Fetcher ist austauschbar (Tests).
-var fetcher = FetchReport
+var (
+	fetcher      = FetchReport
+	qeFetcher    = FetchQEReport
+	staticLoader = LoadStatic
+)
 
 func SplitInputs(text string) []string {
 	f := func(r rune) bool { return r == '\n' || r == '\r' || r == ' ' || r == '\t' || r == ',' || r == ';' }
@@ -50,14 +54,22 @@ func SplitInputs(text string) []string {
 	return out
 }
 
-func Generate(text string, replace bool, progress func(done, total int)) GenResult {
+// qeLevel: Itemstufe bei QE-Live-Reports, "max" oder "drop"
+func Generate(text string, replace bool, qeLevel string, progress func(done, total int)) GenResult {
 	inputs := SplitInputs(text)
 	res := GenResult{Sources: make([]SourceResult, len(inputs))}
+	if qeLevel != "drop" {
+		qeLevel = "max"
+	}
 	seen := map[string]bool{}
+	isQE := make([]bool, len(inputs))
 	var jobs []int
 	for i, in := range inputs {
 		sr := SourceResult{Input: in, Reports: []ReportSummary{}}
-		id, ok := ParseSource(in)
+		id, ok := ParseQESource(in)
+		if isQE[i] = ok; !ok {
+			id, ok = ParseSource(in)
+		}
 		switch {
 		case !ok:
 			sr.ErrCode = "invalid"
@@ -72,6 +84,28 @@ func Generate(text string, replace bool, progress func(done, total int)) GenResu
 	}
 
 	parsed := make([][]Report, len(inputs))
+	var static *StaticData
+	var staticErr error
+	var staticOnce sync.Once
+	loadQE := func(sr *SourceResult) ([]Report, Character) {
+		data, err := qeFetcher(sr.ReportID)
+		if err != nil {
+			sr.ErrCode, sr.ErrDetail = "fetch", err.Error()
+			return nil, Character{}
+		}
+		staticOnce.Do(func() { static, staticErr = staticLoader() })
+		if staticErr != nil {
+			sr.ErrCode, sr.ErrDetail = "static", staticErr.Error()
+			return nil, Character{}
+		}
+		ch, reps, err := ParseQEReport(sr.ReportID, data, static, qeLevel)
+		if err != nil {
+			sr.ErrCode, sr.ErrDetail = "parse", err.Error()
+			return nil, Character{}
+		}
+		sr.OK = true
+		return reps, ch
+	}
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	done := 0
@@ -86,8 +120,9 @@ func Generate(text string, replace bool, progress func(done, total int)) GenResu
 			sem <- struct{}{}
 			defer func() { <-sem }()
 			sr := &res.Sources[i]
-			data, err := fetcher(sr.ReportID)
-			if err != nil {
+			if isQE[i] {
+				parsed[i], sr.Character = loadQE(sr)
+			} else if data, err := fetcher(sr.ReportID); err != nil {
 				sr.ErrCode, sr.ErrDetail = "fetch", err.Error()
 			} else if ch, reps, err := ParseReport(sr.ReportID, data); err != nil {
 				var nd ErrNotDroptimizer
@@ -123,15 +158,22 @@ func Generate(text string, replace bool, progress func(done, total int)) GenResu
 		} else if !sameChar(res.Character, sr.Character) {
 			sr.OK, sr.ErrCode, sr.ErrDetail = false, "othercharacter", sr.Character.Name
 			continue
+		} else if !sameSpec(res.Character, sr.Character) {
+			// z. B. Elementar (Raidbots) + Wiederherstellung (QE Live): getrennte Profile im Addon
+			sr.OK, sr.ErrCode, sr.ErrDetail = false, "otherspec", sr.Character.Spec
+			continue
 		}
 		if res.Character.Realm == "" && sr.Character.Realm != "" {
 			res.Character.Realm = sr.Character.Realm
 		}
 		for _, r := range parsed[i] {
 			sr.Reports = append(sr.Reports, summarize(r))
-			res.Items += len(r.Items)
 		}
 		all = append(all, parsed[i]...)
+	}
+	all = MergeQE(all)
+	for _, r := range all {
+		res.Items += len(r.Items)
 	}
 	res.Reports = len(all)
 	if len(all) > 0 {
@@ -148,6 +190,10 @@ func sameChar(a, b Character) bool {
 		return false
 	}
 	return a.Realm == "" || b.Realm == "" || strings.EqualFold(a.Realm, b.Realm)
+}
+
+func sameSpec(a, b Character) bool {
+	return a.Spec == "" || b.Spec == "" || strings.EqualFold(a.Spec, b.Spec)
 }
 
 func summarize(r Report) ReportSummary {

@@ -1,0 +1,46 @@
+[
+ {
+  "id": 1320,
+  "name": "The Venomous Abyss",
+  "type": "raid",
+  "encounters": [
+   {
+    "id": 2888,
+    "name": "Nek'zali the Soulcoiler"
+   },
+   {
+    "id": 2874,
+    "name": "Entombed Sentinels"
+   }
+  ]
+ },
+ {
+  "id": 1317,
+  "name": "The Tidebound Grotto",
+  "type": "raid",
+  "encounters": [
+   {
+    "id": 2849,
+    "name": "Nymrissa Wavecaller"
+   }
+  ]
+ },
+ {
+  "id": 1322,
+  "name": "Altar of Fangs",
+  "type": "dungeon",
+  "encounters": []
+ },
+ {
+  "id": 1304,
+  "name": "Murder Row",
+  "type": "dungeon",
+  "encounters": []
+ },
+ {
+  "id": -1,
+  "name": "Mythic+ Dungeons",
+  "type": "mplus-chest",
+  "encounters": []
+ }
+]

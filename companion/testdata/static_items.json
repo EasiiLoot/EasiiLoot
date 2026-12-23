@@ -1,0 +1,79 @@
+[
+ {
+  "id": 1001,
+  "name": "Test Helm",
+  "inventoryType": 1,
+  "sources": [
+   {
+    "instanceId": -100,
+    "encounterId": -100
+   }
+  ]
+ },
+ {
+  "id": 1002,
+  "name": "Test Ring",
+  "inventoryType": 11,
+  "sources": [
+   {
+    "instanceId": 1320,
+    "encounterId": 2888
+   }
+  ]
+ },
+ {
+  "id": 1003,
+  "name": "Test Staff",
+  "inventoryType": 17,
+  "sources": [
+   {
+    "instanceId": 1320,
+    "encounterId": 2874
+   }
+  ]
+ },
+ {
+  "id": 1004,
+  "name": "Test Trinket",
+  "inventoryType": 12,
+  "sources": [
+   {
+    "instanceId": -1,
+    "encounterId": 1322
+   }
+  ]
+ },
+ {
+  "id": 1005,
+  "name": "Test Cloak",
+  "inventoryType": 16,
+  "sources": [
+   {
+    "instanceId": -1,
+    "encounterId": 1304
+   }
+  ]
+ },
+ {
+  "id": 1006,
+  "name": "Test Boots",
+  "inventoryType": 8,
+  "sources": [
+   {
+    "instanceId": 1317,
+    "encounterId": 2849
+   }
+  ]
+ },
+ {
+  "id": 1007,
+  "name": "Test Belt",
+  "inventoryType": 6,
+  "sources": [
+   {
+    "instanceId": 1320,
+    "encounterId": 2888
+   }
+  ]
+ }
+]

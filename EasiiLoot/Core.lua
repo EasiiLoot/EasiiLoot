@@ -593,6 +593,11 @@ function EL:GetInstanceName(inst)
     return L.INSTANCE_N:format(tostring(inst.instanceId))
 end
 
+-- Einheit der Werte: Raidbots liefert DPS, QE Live (Heiler) HPS
+function EL.MetricLabel(inst)
+    return inst and inst.metric == "hps" and "HPS" or "DPS"
+end
+
 -- Instanzen eines Typs ("raid" | "dungeon"), sortiert nach bestem Upgrade (%)
 function EL:GetInstances(kind)
     local profile = self:GetActiveProfile()

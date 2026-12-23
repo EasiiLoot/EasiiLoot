@@ -55,6 +55,8 @@ type Report struct {
 	// Gesimmte Items pro Boss (nur encounterId != 0), für Erwartungswerte im Wochenplan
 	EncounterItemCounts map[string]int `json:"encounterItemCounts,omitempty"`
 	InstanceName        string         `json:"instanceName,omitempty"`
+
+	qe, qeMatch bool // intern, siehe MergeQE
 }
 
 type Character struct {
