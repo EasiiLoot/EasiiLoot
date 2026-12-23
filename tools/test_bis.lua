@@ -1,5 +1,5 @@
 -- Tests for EasiiLoot/BiS.lua and the BiS tab outside the game. Run from the repo root: lua5.1 tools/test_bis.lua
--- All item IDs are made up; the addon ships no BiS data.
+-- All item IDs are made up.
 local mt = {}
 local function widget()
     return setmetatable({ _shown = true, _text = "" }, mt)
@@ -71,28 +71,12 @@ local EL, L = ns.EL, ns.L
 EL:InitDB()
 local function eq(a, b, what) if a ~= b then error(("%s: got %s, want %s"):format(what, tostring(a), tostring(b)), 2) end end
 
--- plain JSON behind the prefix: compression itself is the client's job
-local payload
-EL.JSONDecoder = function() return payload end
-local STR = "KeystoneLoot:v3,e30=" -- "{}"
-payload = { ["262"] = { { itemId = 101, tier = 3, bonusIds = { 1, 2 } }, { itemId = 102, tier = 3 }, { itemId = 103, tier = 3 },
-    { itemId = 104, tier = 5 }, { itemId = 105 }, { itemId = 106, tier = 4 }, { itemId = "x" } } }
-
--- empty tab works and points to the right page
-EL:ShowUI("bis")
-eq(EL:GetBiSURL(262), "https://keystoneloot.io/en/classes/shaman/elemental", "url")
-eq(EL:GetBiSURL(262, "mythicplus"), "https://keystoneloot.io/en/classes/shaman/elemental/mythic-plus", "M+ url")
-eq(EL:GetBiSURL(nil), "https://keystoneloot.io/en/classes", "url without spec")
-
--- prototype data with a single list per spec moves to "overall"
-EL.db.bis = { [262] = { updated = 1, items = {} } }
-EL:MigrateBiS()
-eq(EL.db.bis[262].overall.updated, 1, "migrated")
-
-local ok, msg = EL:Import(STR)
-assert(ok, msg)
-eq(msg, L.BIS_IMPORT_OK:format("Overall", 5, "Elemental Shaman"), "message")
-eq(next(EL.db.profiles), nil, "sim profiles untouched")
+-- all three views have their own list; entry = { item, level, catalyst source, gap }
+local now = os.time()
+ns.BISDATA = { generated = now, specs = { [262] = {
+    overall = { kind = "sim", { 101, 334, 0 }, { 102, 334, 0 }, { 103, 344, 104 }, { 105, 331, 0, 0.12 }, { 103, 334, 106, 0.2 } },
+    raid = { kind = "sim", { 105, 334, 0 } },
+}, [264] = { overall = { kind = "guide", { 102, 334, 0 }, { 101, 334, 0, -1 } } } } }
 
 -- journal open / still loading: no wrong claim about the source
 open = true
@@ -103,11 +87,13 @@ rows, state = EL:GetBiSRows(262, "overall")
 eq(state, "loading", "loading") eq(tier, 1, "tier restored")
 ready = true
 rows, state = EL:GetBiSRows(262, "overall")
-eq(state, nil, "loaded") eq(#rows, 4, "rows without transmog and catalyst sources")
+eq(state, nil, "loaded") eq(#rows, 5, "rows")
 eq(rows[1].itemId, 102, "head first") eq(rows[1].owned, 320, "owned")
-eq(rows[2].itemId, 103, "chest") eq(rows[2].source, "Catalyst from Item104 · Boss21 · Instance1400", "catalyst")
-eq(rows[3].itemId, 101, "BiS ring before must-have ring") eq(rows[3].source, "Instance1304", "dungeon")
-eq(rows[4].tier, 2, "default tier")
+eq(rows[2].itemId, 103, "chest") eq(rows[2].ilvl, 344, "level") eq(rows[2].source, "Catalyst from Item104 · Boss21 · Instance1400", "catalyst")
+eq(rows[3].gap, 0.2, "other source of the same set piece") eq(rows[3].tier, 2, "alternative")
+eq(rows[4].itemId, 101, "BiS ring before the alternative") eq(rows[4].source, "Instance1304", "dungeon")
+eq(rows[5].gap, 0.12, "gap") eq(rows[5].source, L.BIS_OTHER, "crafted")
+eq(EL:GetBiSRows(264, "overall")[2].gap, nil, "guide alternative without a number")
 
 -- markers follow the active spec
 local star = EL.BIS_STAR .. " "
@@ -123,9 +109,7 @@ eq(select(2, EL:GetBiSTooltip(101)), L.BIS_TT_NO_SIM, "sim of another spec")
 EL.db.profiles.x.spec = "Elemental Shaman"
 
 -- three lists: stored side by side, the preference decides, a missing list falls back
-payload = { ["262"] = { { itemId = 105, tier = 3 } } }
-assert(EL:Import(STR, "raid"))
-eq(#EL:GetBiSRows(262, "raid"), 1, "raid list") eq(#EL:GetBiSRows(262, "overall"), 4, "overall list kept")
+eq(#EL:GetBiSRows(262, "raid"), 1, "raid list") eq(EL:GetBiSList(262, "mythicplus"), nil, "no M+ list")
 eq(EL:IsBiS(105), false, "overall preferred")
 EL.db.ui.bisView = "raid"
 eq(EL:IsBiS(105), true, "raid preferred") eq(EL:IsBiS(101), false, "raid preferred, overall item")
@@ -133,12 +117,14 @@ EL.db.ui.bisView = "mythicplus"
 eq(select(2, EL:GetBiSTier(101)), "overall", "fallback names its list")
 EL.db.ui.bisView = nil
 eq(EL:GetBiSTooltip(103) ~= nil, true, "second BiS item")
-eq(EL:GetBiSTooltip(105), nil, "no BiS claim for lower tiers")
+eq(EL:GetBiSTooltip(105), nil, "no BiS claim for alternatives")
+eq(EL:GetBiSTooltip(104), star .. "Catalyst item for your BiS: Elemental Shaman (Overall)", "catalyst source") eq(EL:IsBiS(104), true, "drop to look for")
+eq(EL:GetBiSTooltip(106), nil, "catalyst source of an alternative")
 spec = 264
 eq(EL:GetBiSTooltip(101), nil, "other spec")
 spec = 262
 
--- every tab still draws, with a BiS upgrade in an open dungeon and a BiS string in the import preview
+-- every tab still draws, with a BiS upgrade in an open dungeon
 EL.db.profiles.x.instances.a = EL:FinalizeInstance({ kind = "dungeon", instanceId = 1304, difficulty = "", items = { { itemId = 101, dps = 10, pct = 1 } } }, 1000)
 EL:InvalidateIndex()
 EL:ShowUI("dungeon")
@@ -146,45 +132,14 @@ local dp = EL.UI.frame.panels.dungeon
 dp.headerPool[1].onOnClick(dp.headerPool[1])
 eq(dp.itemPool[1].bis:IsShown(), true, "BiS row highlighted")
 assert(dp.headerPool[1].diff:GetText():find("1 BiS", 1, true), "BiS count in header")
-local after
-C_Timer.After = function(_, f) after = f end
-local ip = EL.UI.frame.panels.import
-ip.edit:SetText(STR .. (" "):rep(200))
-ip.edit.onOnTextChanged(ip.edit, true)
-after()
-assert(ip.pending, "preview")
-C_Timer.After = function() end
 for _, t in ipairs({ "bis", "import", "dungeon", "raid", "bonus", "plan", "group", "settings" }) do EL:ShowUI(t) end
 
--- imported lists have no item level: use the best normal sim, not bonus rolls or the vault
-local realLevel = C_Item.GetDetailedItemLevelInfo
-C_Item.GetDetailedItemLevelInfo = function() return 219 end
-local function inst(kind, diff, lvl) return { kind = kind, instanceId = 1400, difficulty = diff, items = { { itemId = 900, pct = 1, dps = 1, ilvl = lvl } } } end
-local prof = EL.db.profiles.x.instances
-prof.r, prof.b, prof.v = inst("raid", "raid-mythic", 334), inst("bonus", "raid-vault-mythic", 344), inst("raid", "raid-mythic-vault", 350)
-EL:InvalidateIndex()
-for _, r in ipairs(EL:GetBiSRows(262, "overall")) do if r.itemId == 103 then eq(r.ilvl, 334, "level from normal sims") end end
-C_Item.GetDetailedItemLevelInfo = realLevel
-prof.r, prof.b, prof.v = nil, nil, nil
-EL:InvalidateIndex()
-
--- built-in database: wins over imports, knows all specs of the class, expires after 30 days
-ns.BISDATA = { generated = os.time() - 86400, specs = { [262] = { mythicplus = { players = 50, { 103, 80, 334 }, { 105, 40, 0 } } } } }
-rows = EL:GetBiSRows(262, "mythicplus")
-eq(rows[1].itemId, 103, "database item") eq(rows[1].share, 80, "share") eq(rows[1].ilvl, 334, "level") eq(rows[2].ilvl, nil, "no level")
-eq(EL:GetBiSList(262, "raid"), nil, "imports hidden once there is a database")
-eq(select(2, EL:GetBiSTier(103)), "mythicplus", "fallback to an existing view")
+-- all specs of the class, an old list only gets a note, no data at all
 eq(#EL:GetBiSSpecs(), 3, "all shaman specs") eq(EL:GetBiSSpecs()[1], 262, "current spec first")
-for _, v in ipairs({ "mythicplus", "raid" }) do EL.UI.bisView = v EL:ShowUI("bis") end
-ns.BISDATA.generated = os.time() - 31 * 86400
-eq(EL:HasBiSDatabase(), false, "expired") eq(EL:IsBiSDatabaseExpired(), true, "expired note")
+for _, v in ipairs({ "overall", "mythicplus", "raid" }) do EL.UI.bisView = v EL:ShowUI("bis") end
+eq(EL:IsBiSListOld(EL:GetBiSList(262, "raid")), false, "fresh")
+eq(EL:IsBiSListOld({ updated = now - 31 * 86400 }), true, "old")
+spec = 263
+eq(EL:GetBiSTooltip(101), nil, "spec without a list")
 EL:ShowUI("bis")
-ns.BISDATA = nil
-
--- errors, wipe
-eq(select(2, EL:Import("KeystoneLoot:v2,abc")), L.BIS_ERR_VERSION, "old version")
-payload = {}
-eq(select(2, EL:Import(STR)), L.BIS_ERR_EMPTY, "empty")
-EL:WipeAll()
-eq(EL.db.bis, nil, "wiped")
 print("ok")

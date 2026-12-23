@@ -591,12 +591,6 @@ local function CreateImportPanel(parent)
     pvHint:SetPoint("RIGHT", 0, 0)
     pvHint:SetWordWrap(true)
 
-    -- BiS-String: Der Spieler wählt, welche der drei Listen er kopiert hat
-    local bisViews = ViewButtons(preview, 80, 22, function() return UI:GetBiSView() end,
-        function(v) UI.bisView = v end)
-    bisViews:SetPoint("TOPLEFT", pvDetails, "BOTTOMLEFT", 0, -7)
-    bisViews:Hide()
-
     -- Raidbots-Link: Adresse der data.csv zum Kopieren anbieten
     local linkURL = ""
     local linkField = DiscordField(preview, 420, function() return linkURL end)
@@ -617,7 +611,6 @@ local function CreateImportPanel(parent)
     local function setLinkMode(on)
         linkField:SetShown(on)
         linkHelp:SetShown(on)
-        bisViews:Hide()
         pvDetails:SetShown(not on)
         pvSnippet:SetShown(not on)
         pvHint:SetShown(not on)
@@ -645,21 +638,7 @@ local function CreateImportPanel(parent)
             C_Timer.After(0.5, function() if p.pending == text then showPreview(text) end end)
         end
         local kb = string.format("%.1f k", #text / 1000)
-        if data and data.bis then
-            local names, n = {}, 0
-            for specId, items in pairs(data.bis) do
-                names[#names + 1] = EL:GetSpecLabel(specId)
-                n = n + #items
-            end
-            table.sort(names)
-            pvTitle:SetTextColor(T.good[1], T.good[2], T.good[3])
-            pvTitle:SetText(L.BIS_DETECTED)
-            pvDetails:SetText(L.BIS_DETAILS:format(table.concat(names, ", "), n))
-            pvSnippet:Hide()
-            bisViews:Update()
-            bisViews:Show()
-            pvHint:SetText(L.BIS_WHICH)
-        elseif data then
+        if data then
             local nR, nD = 0, 0
             for _, r in ipairs(data.reports) do
                 local k = r.kind == "bonus" and r.source or r.kind
@@ -756,7 +735,7 @@ local function CreateImportPanel(parent)
     end
 
     importBtn:SetScript("OnClick", function()
-        local ok, msg = EL:Import(p.pending or edit:GetText(), UI:GetBiSView())
+        local ok, msg = EL:Import(p.pending or edit:GetText())
         setStatus(ok, msg)
         if ok then
             p:ClearInput()
@@ -1443,26 +1422,12 @@ local function CreateBiSPanel(parent)
     note:SetPoint("BOTTOMLEFT", 2, 0)
     note:SetPoint("RIGHT", -14, 0)
 
-    -- Leerzustand: Weg zur Liste der eigenen Spec
+    -- Leerzustand: für diese Spec gibt es (noch) keine Liste
     local empty = CreateFrame("Frame", nil, p)
     empty:SetPoint("TOPLEFT", 0, -50)
     empty:SetPoint("BOTTOMRIGHT", 0, 0)
     local emptyTitle = Text(empty, 15, T.text)
     emptyTitle:SetPoint("TOPLEFT", 0, 0)
-    local howto = Text(empty, 12, T.textDim)
-    howto:SetPoint("TOPLEFT", emptyTitle, "BOTTOMLEFT", 0, -12)
-    howto:SetPoint("RIGHT", -14, 0)
-    howto:SetWordWrap(true)
-    howto:SetSpacing(5)
-    LT(howto, function() return L.BIS_HOWTO end)
-    local url = ""
-    local urlField = DiscordField(empty, 420, function() return url end)
-    urlField:SetPoint("TOPLEFT", howto, "BOTTOMLEFT", 0, -16)
-    local toImport = FlatButton(empty, "", 150, 30, "primary")
-    toImport:SetPoint("TOPLEFT", urlField, "BOTTOMLEFT", 0, -14)
-    LT(toImport.text, function() return L.BIS_TO_IMPORT end)
-    toImport:SetScript("OnClick", function() UI:SelectTab("import") end)
-
     local function shownSpec()
         local cur = EL:GetCurrentSpecId()
         -- Nach einem Spec-Wechsel wieder die eigene Spec zeigen
@@ -1555,15 +1520,7 @@ local function CreateBiSPanel(parent)
         note:SetShown(list ~= nil)
         progress:SetText("")
         if not list then
-            emptyTitle:SetText(EL:IsBiSDatabaseExpired() and L.BIS_EXPIRED or L.BIS_EMPTY:format(EL:GetBiSViewLabel(view), label))
-            -- Mit Datenbank gibt es nichts zu importieren, dann hat die Spec nur zu wenige Spieler
-            local manual = not EL:HasBiSDatabase()
-            howto:SetShown(manual)
-            urlField:SetShown(manual)
-            toImport:SetShown(manual)
-            url = EL:GetBiSURL(specId, view)
-            urlField.edit:SetText(url)
-            urlField.edit:SetCursorPosition(0)
+            emptyTitle:SetText(L.BIS_EMPTY:format(EL:GetBiSViewLabel(view), label))
             content:SetHeight(1)
             scroll:UpdateBar()
             return
@@ -1579,11 +1536,11 @@ local function CreateBiSPanel(parent)
             if not name then requestItem(e.itemId) end
             r.icon:SetTexture(tex)
             r.slot:SetText(e.slot)
-            local extra = e.tier ~= 3 and L["BIS_TIER" .. e.tier]
+            local extra = e.tier ~= 3 and (e.gap and L.BIS_ALT_GAP:format(e.gap) or L.BIS_ALT)
             r.name:SetText((name or ("Item " .. e.itemId)) .. (extra and ("  |cff8a8a90" .. extra .. "|r") or ""))
             local c = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
             if c then r.name:SetTextColor(c.r, c.g, c.b) else r.name:SetTextColor(T.text[1], T.text[2], T.text[3]) end
-            r.source:SetText((e.source or "") .. (e.share and ((e.source and " · " or "") .. L.BIS_SHARE:format(e.share)) or ""))
+            r.source:SetText(e.source or "")
             if e.tier == 3 then
                 total = total + 1
                 if e.owned then have = have + 1 end
@@ -1605,8 +1562,8 @@ local function CreateBiSPanel(parent)
         end
         progress:SetText(L.BIS_PROGRESS:format(have, total))
         note:SetText(state == "loading" and L.BIS_LOADING or state == "partial" and L.BIS_PARTIAL
-            or list.players and L.BIS_SOURCE_DB:format(list.players, fmtDate(list.updated))
-            or L.BIS_SOURCE:format(fmtDate(list.updated)))
+            or EL:IsBiSListOld(list) and L.BIS_OLD:format(fmtDate(list.updated))
+            or L[list.kind == "guide" and "BIS_SOURCE_GUIDE" or "BIS_SOURCE_SIM"]:format(fmtDate(list.updated)))
         content:SetHeight(math.max(y, 1))
         scroll:UpdateBar()
         if state == "loading" and not self.retry then
@@ -2337,7 +2294,7 @@ function EL:ShowUI(tab)
     if blockedByCombat() then return end
     if not self.db then self:InitDB() end
     local f = UI:Ensure()
-    if self.db.bis or self:HasBiSDatabase() then self:PreloadBiSSources() end
+    if self:HasBiSDatabase() then self:PreloadBiSSources() end
     f:Show()
     if tab then UI:SelectTab(tab) end
 end

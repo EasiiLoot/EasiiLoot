@@ -140,14 +140,6 @@ local function DeserializeJSON(text)
     return pcall(C_EncodingUtil.DeserializeJSON, text)
 end
 
--- Für andere Importformate: Base64 + Kompression entfernen. Rückgabe: Text | nil, Fehler
-function EL.UnpackString(body)
-    local raw = DecodeBase64(body)
-    if not raw or raw == "" then return nil, L.ERR_BASE64 end
-    return Decompress(raw)
-end
-EL.DeserializeJSON = DeserializeJSON
-
 ------------------------------------------------------------------------
 -- Schwierigkeitsgrade
 ------------------------------------------------------------------------
@@ -187,7 +179,6 @@ function EL:InitDB()
     self:ApplyTheme(db.ui.theme)
     _G.EasiiLootDB = db
     self.db = db
-    if self.MigrateBiS then self:MigrateBiS() end
     -- Einträge, die ein externes Tool (Companion-App) geschrieben hat, normalisieren
     for _, profile in pairs(db.profiles) do
         profile.instances = profile.instances or {}
@@ -480,8 +471,6 @@ function EL:DecodeImportString(text)
         return nil, L.ERR_VERSION:format(text:match("^(RBDT%d+):"))
     elseif text:sub(1, 1) == "{" then
         body = nil -- rohes JSON (Debug)
-    elseif EL.IsBiSString(text) then
-        return self:DecodeBiS(text)
     elseif EL.IsRaidbotsCSV(text) then
         return self:DecodeRaidbotsCSV(text)
     elseif EL.MatchReportLink(text) then
@@ -516,11 +505,9 @@ function EL:DecodeImportString(text)
 end
 
 -- Importiert einen String. Rückgabe: true, Zusammenfassung | false, Fehler
--- bisView: nur für BiS-Strings, "overall" | "mythicplus" | "raid"
-function EL:Import(text, bisView)
+function EL:Import(text)
     local data, err = self:DecodeImportString(text)
     if not data then return false, err end
-    if data.bis then return self:ImportBiS(data.bis, bisView) end
 
     local char = type(data.character) == "table" and data.character or {}
     local pName, pRealm = self:GetPlayerKey()
@@ -595,7 +582,6 @@ end
 function EL:WipeAll()
     if not self.db then return end
     wipe(self.db.profiles)
-    self.db.bis = nil
     self.db.lastImported = nil
     self.db.selected = nil
     self:InvalidateIndex()

@@ -1,27 +1,38 @@
-# BiS database
+# BiS lists
 
-`EasiiLoot/BiSData.lua` holds, per specialization, the item most top players wear in each slot. In the repository it is an empty placeholder. `tools/bis/collect.py` builds the real file from the official Battle.net API.
+`EasiiLoot/BiSData.lua` holds three lists per specialization: overall, M+ (dungeon items only) and raid (raid items only). Crafted items count in all three.
 
-| List | Players |
+| Specs | How the list is made |
 |---|---|
-| M+ | Best Mythic+ leaderboard runs of the last two weeks, up to 50 per spec |
-| Raid | Characters of Hall of Fame guilds, highest item level first, up to 50 per spec |
-| Overall | Mean of both shares |
+| 24 damage and 5 tank specs | Simulated with [SimulationCraft](https://github.com/simulationcraft/simc) by `tools/bis/simbis.py` |
+| 7 healer specs | Compiled from public class guides in `tools/bis/healers.txt`, because SimulationCraft does not simulate healing |
+| Balance, Devastation, Augmentation, Guardian | No list yet: SimulationCraft has no profile for them this season |
 
-Fewer than 10 players: no list. "BiS" therefore means "most worn at the top", not a simulation of your character.
+## Simulated lists
 
-## Running it
+- Starting point is SimulationCraft's own profile of the spec: talents, enchants, gems and consumables stay as they are.
+- Raid list: one target for five minutes (`Patchwerk`). M+ list: `DungeonSlice`. Overall list: mean of both.
+- Items count fully upgraded: 334, neck, trinkets and weapons 341, The Coiled Altar and Ula'tek 344, crafted 331 or 337.
+- Head, shoulders, chest, hands and legs are always the class set. The tool compares which item to convert at the Catalyst, since the set piece keeps its stats.
+- At most two crafted items with an embellishment: Arcanoweave Lining on armor, Hunter's Ritual Stone on weapons and off-hands. Other embellishments are not compared.
+- One slot after another is optimised until nothing changes, rings and trinkets as pairs. Items within 0.6 % are simulated again with 0.1 % error. Items up to 0.3 % behind are listed as "nearly as good".
+- Trash drops with random stats are left out, nobody can farm them deliberately.
+- Tanks are ranked by damage, not by survival.
 
-The workflow `BiS data` needs the repository secrets `BNET_CLIENT_ID` and `BNET_CLIENT_SECRET` from <https://develop.battle.net/access/clients>. The raid slug has a default in the workflow; the repository variable `BIS_RAID` overrides it for a new season. It leaves the file as an artifact for 30 days and publishes nothing.
+## Healer lists
 
-Tests: `python3 tools/bis/test_collect.py`, `lua5.1 tools/test_bis.lua`.
+Two guides per spec: [Icy Veins](https://www.icy-veins.com/wow/) and [Method](https://www.method.gg/guides). Only the recommendation itself is used, no text. If they disagree, the more recently updated guide decides and the other item is listed as an alternative. The file is edited by hand after a new patch.
 
-## Rules from Blizzard's [Developer API Terms of Use](https://www.blizzard.com/en-us/legal/a2989b50-5f16-43b1-abec-2ae17cc09dd6/blizzard-developer-api-terms-of-use)
+## Building the file
 
-- The addon names Blizzard as the source of the data. Blizzard does not endorse EasiiLoot.
-- Data is at most 30 days old. The addon stops showing an older database.
-- Features using the data stay free and are not used for advertising.
+```
+python3 tools/bis/simbis.py --simc <checkout with built engine/simc> --spec Hunter_Beast_Mastery \
+    --profile <checkout>/profiles/MID2/MID2_Hunter_Beast_Mastery.simc --view raid --out results/bm-raid.json
+python3 tools/bis/build_db.py --simc <checkout> --results results --out EasiiLoot/BiSData.lua
+```
 
-## Privacy
+SimulationCraft (GPL-3) is only run as a program. No code, profile or action list of it is part of this repository or the addon.
 
-The collector reads public character profiles (name, realm, spec, equipment) and keeps them in memory while it runs. Only item IDs, item levels and percentages are saved. The addon contains no player names and sends nothing to us. The data is provided "as is". Questions or requests: [Discord](https://discord.gg/kCBU3ZPDMb).
+`tools/bis/season.json` lists the items of the season by boss (from [Raidbots Static Data](https://www.raidbots.com/developers)). A new season needs a new file, new set piece IDs and new item levels in `simbis.py`.
+
+Tests: `python3 tools/bis/test_bis_tools.py`, `lua5.1 tools/test_bis.lua`.

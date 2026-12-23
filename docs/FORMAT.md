@@ -122,8 +122,6 @@ Data is sent on joining a group, after an import, on a spec change and when your
 
 The teleport spell for each dungeon is mapped in `EasiiLoot/UI.lua` -> `PORTS` (key = Encounter Journal instance ID). Add new entries there for a new season.
 
-## BiS lists (KeystoneLoot v3)
+## BiS lists
 
-Only used while the addon has no database of its own ([BIS.md](BIS.md)). The import field also accepts `KeystoneLoot:v3,<Base64( zlib( JSON ) )>`, the format documented at <https://keystoneloot.io/en/developers>. The JSON maps specialization IDs to entries with `itemId`, `tier` and `bonusIds`; gems and enchants are ignored, transmog entries (tier 4) are skipped. Slot and source come from the game client.
-
-Stored account-wide in `EasiiLootDB.bis[specId][view] = { updated, items = { { itemId, tier, bonusIds } } }` with `view` = `overall`, `mythicplus` or `raid`. The string does not say which view it is, so the player picks it in the import preview. A new import replaces that one list. `EasiiLootDB.ui.bisView` holds the preferred view. The repository and the addon contain no BiS data.
+`EasiiLoot/BiSData.lua` is generated ([BIS.md](BIS.md)): `ns.BISDATA.specs[specId][view]` with `view` = `overall`, `mythicplus` or `raid`. Each list has `kind` (`sim` or `guide`) and entries `{ itemId, item level, catalyst source, gap }`. Catalyst source is the item to convert (0 = none). Without a gap the item is best in slot; a positive gap is the loss in percent, -1 an alternative from a guide. Slot and drop location come from the game client. `EasiiLootDB.ui.bisView` holds the preferred view.
