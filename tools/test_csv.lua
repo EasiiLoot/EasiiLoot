@@ -107,5 +107,6 @@ eq(EL.BonusForIlvl(1, 219), nil, "base level") eq(EL.BonusForIlvl(1, 700), nil, 
 eq(EL.BonusForIlvl(1, nil), nil, "no level")
 C_Item = { GetDetailedItemLevelInfo = function() end }
 eq(EL.BonusForIlvl(1, 318)[2], 13836, "item not cached yet")
+eq(EL.BonusForIlvl(1, 341)[2], 12856, "level of upgraded trinkets and weapons")
 C_Item = savedItem
 print("ok")
