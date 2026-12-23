@@ -87,13 +87,21 @@ local function addTooltipLines(tt, itemId, link)
     if not itemId or isSecret(itemId) then return end
     local ilvl = itemLevelOf(link)
     local e, list = EL:FindUpgrade(itemId, ilvl)
-    if not e then return end
+    local bis = EL:GetBiSTooltip(itemId)
+    if not e then
+        if bis then
+            tt:AddLine(" ")
+            tt:AddLine("|c" .. ns.accentHex .. "EasiiLoot|r  " .. bis, 1, 0.82, 0)
+        end
+        return
+    end
     local a = ACCENT
     tt:AddLine(" ")
     tt:AddDoubleLine("|c" .. ns.accentHex .. "EasiiLoot|r  " .. L.TT_UPGRADE,
         string.format("%s  (+%s DPS)", fmtPct(e.item.pct), EL.FormatNumber and EL.FormatNumber(e.item.dps) or math.floor(e.item.dps or 0)),
         1, 1, 1, a[1], a[2], a[3])
     tt:AddLine(sourceText(e), 0.6, 0.6, 0.63)
+    if bis then tt:AddLine(bis, 1, 0.82, 0) end
     local prof = EL:GetActiveProfile()
     local cur = EL.CurrentSpecName and EL.CurrentSpecName()
     if prof and prof.spec and cur and not EL.SpecMatches(prof.spec, cur) then

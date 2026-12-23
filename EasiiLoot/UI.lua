@@ -25,12 +25,14 @@ local WHITE = "Interface\\Buttons\\WHITE8X8"
 local FRAME_W, FRAME_H = 860, 560
 local SIDEBAR_W = 210
 local HEADER_H, ITEM_H = 34, 26
+local NAV_TOP, NAV_STEP, NAV_H = 90, 37, 35
 
 local TABS = {
     { key = "import",  label = "NAV_IMPORT",   sub = "SUB_IMPORT",   icon = "Interface\\Icons\\INV_Inscription_Scroll" },
     { key = "dungeon", label = "NAV_DUNGEONS", sub = "SUB_DUNGEONS", icon = "Interface\\Icons\\INV_Relics_Hourglass" },
     { key = "raid",    label = "NAV_RAIDS",    sub = "SUB_RAIDS",    icon = "Interface\\Icons\\Achievement_Boss_Ragnaros" },
     { key = "bonus",   label = "NAV_BONUS",    sub = "SUB_BONUS",    icon = "Interface\\Icons\\INV_Misc_Coin_02", optional = "bonus" },
+    { key = "bis",     label = "NAV_BIS",      sub = "SUB_BIS",      icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01" },
     { key = "plan",    label = "NAV_PLAN",     sub = "SUB_PLAN",     icon = "Interface\\Icons\\INV_Misc_Note_06" },
     { key = "group",   label = "NAV_GROUP",    sub = "SUB_GROUP",    icon = "Interface\\Icons\\Achievement_GuildPerk_EverybodysFriend" },
     { key = "settings", label = "NAV_SETTINGS", sub = "SUB_SETTINGS", icon = "Interface\\Icons\\Trade_Engineering", hidden = true },
@@ -253,8 +255,8 @@ end
 
 local function CreateNavButton(parent, tab, index)
     local b = CreateFrame("Button", nil, parent)
-    b:SetSize(SIDEBAR_W - 1, 40)
-    b:SetPoint("TOPLEFT", 0, -96 - (index - 1) * 42)
+    b:SetSize(SIDEBAR_W - 1, NAV_H)
+    b:SetPoint("TOPLEFT", 0, -NAV_TOP - (index - 1) * NAV_STEP)
     b.sel = Fill(b, { T.accent[1], T.accent[2], T.accent[3], 0.14 })
     b.hover = Fill(b, { 1, 1, 1, 0.04 })
     b.hover:Hide()
@@ -609,7 +611,18 @@ local function CreateImportPanel(parent)
             C_Timer.After(0.5, function() if p.pending == text then showPreview(text) end end)
         end
         local kb = string.format("%.1f k", #text / 1000)
-        if data then
+        if data and data.bis then
+            local names, n = {}, 0
+            for specId, items in pairs(data.bis) do
+                names[#names + 1] = EL:GetSpecLabel(specId)
+                n = n + #items
+            end
+            table.sort(names)
+            pvTitle:SetTextColor(T.good[1], T.good[2], T.good[3])
+            pvTitle:SetText(L.BIS_DETECTED)
+            pvDetails:SetText(L.BIS_DETAILS:format(table.concat(names, ", "), n))
+            pvHint:SetText(L.STR_READY)
+        elseif data then
             local nR, nD = 0, 0
             for _, r in ipairs(data.reports) do
                 local k = r.kind == "bonus" and r.source or r.kind
@@ -1242,7 +1255,7 @@ local function CreateListPanel(parent, kind)
                     local name, _, quality, icon = getItemDisplay(it)
                     if not name then requestItem(it.itemId) end
                     r.icon:SetTexture(icon)
-                    r.name:SetText(name or ("Item " .. it.itemId))
+                    r.name:SetText((EL:GetBiSTier(it.itemId) == 3 and "|cffffd100BiS|r  " or "") .. (name or ("Item " .. it.itemId)))
                     local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
                     if color then
                         r.name:SetTextColor(color.r, color.g, color.b)
@@ -1338,6 +1351,206 @@ local function CreateListPanel(parent, kind)
         scroll:UpdateBar()
     end
 
+    return p
+end
+
+------------------------------------------------------------------------
+-- BiS-Liste
+------------------------------------------------------------------------
+
+local function CreateBiSPanel(parent)
+    local p = CreatePanel(parent)
+    p.rows = {}
+    local ROW_H = 30
+
+    -- Kopfzeile: Spec (bei mehreren Listen umschaltbar) und Fortschritt
+    local specBtn = CreateFrame("Button", nil, p)
+    specBtn:SetPoint("TOPLEFT", 0, 2)
+    specBtn:SetSize(300, 22)
+    specBtn.icon = specBtn:CreateTexture(nil, "ARTWORK")
+    specBtn.icon:SetSize(20, 20)
+    specBtn.icon:SetPoint("LEFT", 0, 0)
+    specBtn.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    specBtn.text = Text(specBtn, 14, T.text)
+    specBtn.text:SetPoint("LEFT", specBtn.icon, "RIGHT", 8, 0)
+    local progress = Text(p, 12, T.textDim)
+    progress:SetPoint("TOPRIGHT", -30, -3)
+    progress:SetJustifyH("RIGHT")
+
+    local scroll, content = ScrollArea(p)
+    scroll:SetPoint("TOPLEFT", 0, -28)
+    scroll:SetPoint("BOTTOMRIGHT", -14, 20)
+    scroll.onResize = function() if p:IsVisible() then p:Refresh() end end
+    local note = Text(p, 10, T.textDim)
+    note:SetPoint("BOTTOMLEFT", 2, 0)
+    note:SetPoint("RIGHT", -14, 0)
+
+    -- Leerzustand: Weg zur Liste der eigenen Spec
+    local empty = CreateFrame("Frame", nil, p)
+    empty:SetPoint("TOPLEFT", 0, -50)
+    empty:SetPoint("BOTTOMRIGHT", 0, 0)
+    local emptyTitle = Text(empty, 15, T.text)
+    emptyTitle:SetPoint("TOPLEFT", 0, 0)
+    local howto = Text(empty, 12, T.textDim)
+    howto:SetPoint("TOPLEFT", emptyTitle, "BOTTOMLEFT", 0, -12)
+    howto:SetPoint("RIGHT", -14, 0)
+    howto:SetWordWrap(true)
+    howto:SetSpacing(5)
+    LT(howto, function() return L.BIS_HOWTO end)
+    local url = ""
+    local urlField = DiscordField(empty, 420, function() return url end)
+    urlField:SetPoint("TOPLEFT", howto, "BOTTOMLEFT", 0, -16)
+    local toImport = FlatButton(empty, "", 150, 30, "primary")
+    toImport:SetPoint("TOPLEFT", urlField, "BOTTOMLEFT", 0, -14)
+    LT(toImport.text, function() return L.BIS_TO_IMPORT end)
+    toImport:SetScript("OnClick", function() UI:SelectTab("import") end)
+
+    local function shownSpec()
+        local lists = EL.db.bis or {}
+        local cur = EL:GetCurrentSpecId()
+        -- Nach einem Spec-Wechsel wieder die eigene Spec zeigen
+        if p.lastSpec ~= cur then p.lastSpec, p.specId = cur, nil end
+        if p.specId and lists[p.specId] then return p.specId end
+        return cur
+    end
+
+    -- Specs zum Umschalten: alle mit Liste, dazu die aktuelle
+    local function choices()
+        local specs, cur = EL:GetBiSSpecs(), EL:GetCurrentSpecId()
+        if cur and not (EL.db.bis and EL.db.bis[cur]) then table.insert(specs, 1, cur) end
+        return specs
+    end
+    specBtn:SetScript("OnClick", function(b)
+        local specs = choices()
+        if #specs < 2 then return end
+        if MenuUtil and MenuUtil.CreateContextMenu then
+            MenuUtil.CreateContextMenu(b, function(_, root)
+                for _, id in ipairs(specs) do
+                    root:CreateRadio((EL:GetSpecLabel(id)), function() return shownSpec() == id end,
+                        function() p.specId = id p:Refresh() end)
+                end
+            end)
+        end
+    end)
+
+    local pendingLoad = {}
+    local function requestItem(itemId)
+        if pendingLoad[itemId] or not Item or not Item.CreateFromItemID then return end
+        pendingLoad[itemId] = true
+        Item:CreateFromItemID(itemId):ContinueOnItemLoad(function()
+            pendingLoad[itemId] = nil
+            if p:IsVisible() then p:Refresh() end
+        end)
+    end
+
+    local function getRow(i)
+        local r = p.rows[i]
+        if r then return r end
+        r = CreateFrame("Button", nil, content)
+        r:SetHeight(ROW_H)
+        r.bg = Fill(r, T.itemRow)
+        r.hl = Fill(r, { 1, 1, 1, 0.05 }, "ARTWORK")
+        r.hl:Hide()
+        r.slot = Text(r, 11, T.textDim)
+        r.slot:SetPoint("LEFT", 12, 0)
+        r.slot:SetWidth(84)
+        r.icon = r:CreateTexture(nil, "OVERLAY")
+        r.icon:SetSize(ROW_H - 6, ROW_H - 6)
+        r.icon:SetPoint("LEFT", 100, 0)
+        r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        r.right = Text(r, 11, T.text)
+        r.right:SetPoint("RIGHT", -14, 0)
+        r.right:SetJustifyH("RIGHT")
+        r.name = Text(r, 12, T.text)
+        r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, 1)
+        r.name:SetPoint("RIGHT", r.right, "LEFT", -10, 0)
+        r.source = Text(r, 10, T.textDim)
+        r.source:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 8, -1)
+        r.source:SetPoint("RIGHT", r.right, "LEFT", -10, 0)
+        r:SetScript("OnEnter", function(self)
+            self.hl:Show()
+            if not self.item then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            pcall(GameTooltip.SetHyperlink, GameTooltip, buildItemString(self.item))
+            GameTooltip:Show()
+        end)
+        r:SetScript("OnLeave", function(self) self.hl:Hide() GameTooltip:Hide() end)
+        r:SetScript("OnClick", function(self)
+            local _, link = getItemDisplay(self.item)
+            if link and HandleModifiedItemClick then HandleModifiedItemClick(link) end
+        end)
+        p.rows[i] = r
+        return r
+    end
+
+    function p:Refresh()
+        for _, r in ipairs(self.rows) do r:Hide() end
+        local specId = shownSpec()
+        local list = specId and EL.db.bis and EL.db.bis[specId]
+        local label, icon = L.NO_DATA, nil
+        if specId then label, icon = EL:GetSpecLabel(specId) end
+        specBtn.icon:SetTexture(icon or 134400)
+        specBtn.text:SetText(label .. (#choices() > 1 and "  |cff8a8a90v|r" or ""))
+        empty:SetShown(not list)
+        scroll:SetShown(list ~= nil)
+        note:SetShown(list ~= nil)
+        progress:SetText("")
+        if not list then
+            emptyTitle:SetText(L.BIS_EMPTY:format(label))
+            url = EL:GetBiSURL(specId)
+            urlField.edit:SetText(url)
+            urlField.edit:SetCursorPosition(0)
+            content:SetHeight(1)
+            scroll:UpdateBar()
+            return
+        end
+
+        local rows, state = EL:GetBiSRows(specId)
+        local width = math.max(scroll:GetWidth(), 100)
+        local y, have, total = 0, 0, 0
+        for i, e in ipairs(rows) do
+            local r = getRow(i)
+            r.item = e
+            local name, _, quality, tex = getItemDisplay(e)
+            if not name then requestItem(e.itemId) end
+            r.icon:SetTexture(tex)
+            r.slot:SetText(e.slot)
+            local extra = e.tier ~= 3 and L["BIS_TIER" .. e.tier]
+            r.name:SetText((name or ("Item " .. e.itemId)) .. (extra and ("  |cff8a8a90" .. extra .. "|r") or ""))
+            local c = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+            if c then r.name:SetTextColor(c.r, c.g, c.b) else r.name:SetTextColor(T.text[1], T.text[2], T.text[3]) end
+            r.source:SetText(e.source or "")
+            if e.tier == 3 then
+                total = total + 1
+                if e.owned then have = have + 1 end
+            end
+            if e.owned then
+                r.right:SetText("|cff73d973" .. L.OWNED_TAG:format(e.owned) .. "|r")
+            elseif e.upgrade then
+                r.right:SetText(fmtPct(e.upgrade.item.pct))
+            else
+                r.right:SetText("|cff8a8a90" .. L.BIS_MISSING .. "|r")
+            end
+            local shade = (i % 2 == 0) and 0.095 or 0.08
+            r.bg:SetVertexColor(shade, shade, shade + 0.01, 1)
+            r:ClearAllPoints()
+            r:SetPoint("TOPLEFT", 0, -y)
+            r:SetWidth(width)
+            r:Show()
+            y = y + ROW_H + 1
+        end
+        progress:SetText(L.BIS_PROGRESS:format(have, total))
+        note:SetText(state == "loading" and L.BIS_LOADING or state == "partial" and L.BIS_PARTIAL or L.BIS_SOURCE:format(fmtDate(list.updated)))
+        content:SetHeight(math.max(y, 1))
+        scroll:UpdateBar()
+        if state == "loading" and not self.retry then
+            self.retry = true
+            C_Timer.After(0.5, function()
+                self.retry = nil
+                if self:IsVisible() then self:Refresh() end
+            end)
+        end
+    end
     return p
 end
 
@@ -1955,7 +2168,7 @@ function UI:UpdateChrome()
         if vis then
             idx = idx + 1
             b:ClearAllPoints()
-            b:SetPoint("TOPLEFT", 0, -96 - (idx - 1) * 42)
+            b:SetPoint("TOPLEFT", 0, -NAV_TOP - (idx - 1) * NAV_STEP)
         end
     end
     for _, lb in ipairs(f.langButtons) do
@@ -1975,6 +2188,7 @@ function UI:Ensure()
     f.panels.dungeon = CreateListPanel(f, "dungeon")
     f.panels.raid = CreateListPanel(f, "raid")
     f.panels.bonus = CreateListPanel(f, "bonus")
+    f.panels.bis = CreateBiSPanel(f)
     f.panels.plan = CreatePlanPanel(f)
     f.panels.group = CreateGroupPanel(f)
     f.panels.settings = CreateSettingsPanel(f)

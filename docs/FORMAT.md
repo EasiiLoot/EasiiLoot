@@ -121,3 +121,9 @@ Data is sent on joining a group, after an import, on a spec change and when your
 ## Dungeon teleports
 
 The teleport spell for each dungeon is mapped in `EasiiLoot/UI.lua` -> `PORTS` (key = Encounter Journal instance ID). Add new entries there for a new season.
+
+## BiS lists (KeystoneLoot v3)
+
+The import field also accepts `KeystoneLoot:v3,<Base64( zlib( JSON ) )>`, the format documented at <https://keystoneloot.io/en/developers>. The JSON maps specialization IDs to entries with `itemId`, `tier` and `bonusIds`; gems and enchants are ignored, transmog entries (tier 4) are skipped. Slot and source come from the game client.
+
+Stored account-wide in `EasiiLootDB.bis[specId] = { updated, items = { { itemId, tier, bonusIds } } }`. A new import replaces the list of that spec. The repository and the addon contain no BiS data.

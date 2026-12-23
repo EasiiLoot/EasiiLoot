@@ -114,7 +114,7 @@ Locales.de = {
 
     -- Import-Seite
     IMPORT_STRING = "Import-String",
-    PLACEHOLDER = "Raidbots-Link, Inhalt der data.csv oder RBDT1:...   hier mit Strg+V einfügen",
+    PLACEHOLDER = "Raidbots-Link, Inhalt der data.csv, RBDT1:... oder KeystoneLoot-String   hier mit Strg+V einfügen",
     BTN_IMPORT = "Importieren",
     STR_DETECTED = "Import-String erkannt",
     STR_INVALID = "Ungültiger Import-String",
@@ -186,6 +186,28 @@ Locales.de = {
     MM_HIDDEN = "Minimap-Button ausgeblendet. Mit /eloot minimap wieder einblenden.",
     MM_SHOWN = "Minimap-Button eingeblendet.",
     MIGRATED = "Daten aus RaidbotsDroptimizer übernommen. Das alte Addon kann jetzt gelöscht werden.",
+    -- BiS-Listen
+    NAV_BIS = "BiS-Liste",
+    SUB_BIS = "Die besten Items für deine Spec, wo sie droppen und was dir noch fehlt.",
+    BIS_DETECTED = "BiS-Liste erkannt",
+    BIS_DETAILS = "%s   ·   %d Items",
+    BIS_IMPORT_OK = "BiS-Liste mit %d Items für %s importiert.",
+    BIS_ERR_VERSION = "Unbekannte Version des KeystoneLoot-Strings. Unterstützt wird v3.",
+    BIS_ERR_EMPTY = "In diesem KeystoneLoot-String stehen keine Items.",
+    BIS_EMPTY = "Noch keine BiS-Liste für %s.",
+    BIS_HOWTO = "1. Feld unten anklicken, mit Strg+C kopieren und die Seite im Browser öffnen.\n2. Dort auf \"Import-String kopieren\" klicken.\n3. Hier unter \"Import\" mit Strg+V einfügen und importieren.",
+    BIS_TO_IMPORT = "Zum Import",
+    BIS_PROGRESS = "%d von %d vorhanden",
+    BIS_SOURCE = "Liste von keystoneloot.io, importiert am %s. Liste ändern: neuen String importieren.",
+    BIS_LOADING = "Fundorte werden aus dem Abenteuerhandbuch geladen ...",
+    BIS_PARTIAL = "Nicht alle Fundorte lesbar. Falls das Abenteuerhandbuch offen ist, bitte schließen.",
+    BIS_CATALYST = "Katalysator aus %s",
+    BIS_SET = "Klassenset (Token oder Katalysator)",
+    BIS_OTHER = "Kein Dungeon- oder Raiddrop (z. B. hergestellt)",
+    BIS_MISSING = "fehlt",
+    BIS_TIER1 = "wäre schön", BIS_TIER2 = "muss haben",
+    BIS_TT = "BiS für %s",
+    BIS_TT_CATALYST = "Katalysator-Item für dein BiS (%s)",
 }
 
 Locales.en = {
@@ -296,7 +318,7 @@ Locales.en = {
     AS_OF = "As of %s",
 
     IMPORT_STRING = "Import string",
-    PLACEHOLDER = "Raidbots link, contents of data.csv or RBDT1:...   paste here with Ctrl+V",
+    PLACEHOLDER = "Raidbots link, contents of data.csv, RBDT1:... or KeystoneLoot string   paste here with Ctrl+V",
     BTN_IMPORT = "Import",
     STR_DETECTED = "Import string detected",
     STR_INVALID = "Invalid import string",
@@ -365,6 +387,28 @@ Locales.en = {
     MM_HIDDEN = "Minimap button hidden. Use /eloot minimap to show it again.",
     MM_SHOWN = "Minimap button shown.",
     MIGRATED = "Data taken over from RaidbotsDroptimizer. You can delete the old addon now.",
+    -- BiS lists
+    NAV_BIS = "BiS list",
+    SUB_BIS = "The best items for your spec, where they drop and what you still need.",
+    BIS_DETECTED = "BiS list detected",
+    BIS_DETAILS = "%s   ·   %d items",
+    BIS_IMPORT_OK = "Imported a BiS list with %d items for %s.",
+    BIS_ERR_VERSION = "Unknown KeystoneLoot string version. Supported: v3.",
+    BIS_ERR_EMPTY = "This KeystoneLoot string contains no items.",
+    BIS_EMPTY = "No BiS list for %s yet.",
+    BIS_HOWTO = "1. Click the field below, copy it with Ctrl+C and open the page in your browser.\n2. Click \"Copy import string\" there.\n3. Paste it here under \"Import\" with Ctrl+V and import it.",
+    BIS_TO_IMPORT = "Go to import",
+    BIS_PROGRESS = "%d of %d owned",
+    BIS_SOURCE = "List from keystoneloot.io, imported %s. To change it, import a new string.",
+    BIS_LOADING = "Loading item sources from the Adventure Guide ...",
+    BIS_PARTIAL = "Could not read all item sources. If the Adventure Guide is open, please close it.",
+    BIS_CATALYST = "Catalyst from %s",
+    BIS_SET = "Class set (token or Catalyst)",
+    BIS_OTHER = "Not a dungeon or raid drop (e.g. crafted)",
+    BIS_MISSING = "missing",
+    BIS_TIER1 = "nice to have", BIS_TIER2 = "must have",
+    BIS_TT = "BiS for %s",
+    BIS_TT_CATALYST = "Catalyst item for your BiS (%s)",
 }
 
 local current = Locales.en

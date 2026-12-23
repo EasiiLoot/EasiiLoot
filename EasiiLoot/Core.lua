@@ -140,6 +140,14 @@ local function DeserializeJSON(text)
     return pcall(C_EncodingUtil.DeserializeJSON, text)
 end
 
+-- Für andere Importformate: Base64 + Kompression entfernen. Rückgabe: Text | nil, Fehler
+function EL.UnpackString(body)
+    local raw = DecodeBase64(body)
+    if not raw or raw == "" then return nil, L.ERR_BASE64 end
+    return Decompress(raw)
+end
+EL.DeserializeJSON = DeserializeJSON
+
 ------------------------------------------------------------------------
 -- Schwierigkeitsgrade
 ------------------------------------------------------------------------
@@ -471,6 +479,8 @@ function EL:DecodeImportString(text)
         return nil, L.ERR_VERSION:format(text:match("^(RBDT%d+):"))
     elseif text:sub(1, 1) == "{" then
         body = nil -- rohes JSON (Debug)
+    elseif EL.IsBiSString(text) then
+        return self:DecodeBiS(text)
     elseif EL.IsRaidbotsCSV(text) then
         return self:DecodeRaidbotsCSV(text)
     elseif EL.MatchReportLink(text) then
@@ -508,6 +518,7 @@ end
 function EL:Import(text)
     local data, err = self:DecodeImportString(text)
     if not data then return false, err end
+    if data.bis then return self:ImportBiS(data.bis) end
 
     local char = type(data.character) == "table" and data.character or {}
     local pName, pRealm = self:GetPlayerKey()
@@ -582,6 +593,7 @@ end
 function EL:WipeAll()
     if not self.db then return end
     wipe(self.db.profiles)
+    self.db.bis = nil
     self.db.lastImported = nil
     self.db.selected = nil
     self:InvalidateIndex()
@@ -664,6 +676,8 @@ if CreateFrame then
             EL:ShowUI("dungeon")
         elseif msg == "import" then
             EL:ShowUI("import")
+        elseif msg == "bis" then
+            EL:ShowUI("bis")
         elseif msg == "plan" then
             EL:ShowUI("plan")
         elseif msg == "tooltip" or msg == "loot" then

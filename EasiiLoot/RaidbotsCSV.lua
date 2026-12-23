@@ -92,8 +92,10 @@ local function readLoot(map, instanceId, difficulty)
     return n
 end
 
+-- difficulties: Standard Mythic+ und Mythisch 0 (Dungeons)
 -- Rückgabe: map, vollständig | nil, Fehlertext
-local function buildLootMap(ids)
+local function buildLootMap(ids, difficulties)
+    difficulties = difficulties or { MYTHIC_KEYSTONE, MYTHIC }
     if not (EJ_SelectInstance and EJ_SetDifficulty and EJ_GetNumLoot and EJ_SetLootFilter
         and C_EncounterJournal and C_EncounterJournal.GetLootInfoByIndex) then
         return nil, L.CSV_NO_JOURNAL
@@ -112,7 +114,8 @@ local function buildLootMap(ids)
         if C_EncounterJournal.ResetSlotFilter then C_EncounterJournal.ResetSlotFilter() end
         for _, id in ipairs(ids) do
             EJ_SelectInstance(id)
-            local n = readLoot(map, id, MYTHIC_KEYSTONE) + readLoot(map, id, MYTHIC)
+            local n = 0
+            for _, d in ipairs(difficulties) do n = n + readLoot(map, id, d) end
             if n == 0 then complete = false end
         end
     end)
@@ -130,6 +133,8 @@ local function buildLootMap(ids)
     if not ok then return nil, L.CSV_NO_JOURNAL .. " (" .. tostring(err) .. ")" end
     return map, complete
 end
+EL.BuildLootMap = buildLootMap
+EL.SeasonDungeons = seasonDungeons
 
 ------------------------------------------------------------------------
 -- Umwandlung in das Payload-Format (docs/FORMAT.md)
