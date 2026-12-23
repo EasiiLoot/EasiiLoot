@@ -244,6 +244,17 @@ def fits(gear):
 UNIQUE_WEAPONS = {268202, 268209, 271092, 271093}
 
 
+# How each list is simulated: fight style -> weight. One target alone overrates
+# stats such as haste for some specs, so raids get half a fight with adds.
+STYLES = {
+    "raid": {"Patchwerk": 0.5, "HecticAddCleave": 0.5},
+    "mythicplus": {"DungeonSlice": 1},
+    "overall": {"Patchwerk": 0.25, "HecticAddCleave": 0.25, "DungeonSlice": 0.5},
+}
+# Fights with adds vary more. The same error would take many times as long.
+ERROR_FACTOR = {"HecticAddCleave": 1.4, "DungeonSlice": 1.7}
+
+
 class Sim:
     def __init__(self, simc, profile, talents, threads, styles):
         self.simc, self.profile, self.talents, self.threads, self.styles = simc, profile, talents, threads, styles
@@ -261,9 +272,8 @@ class Sim:
     def run(self, gear, sets, error):
         """sets: name -> {slot: cand}. Returns name -> score (1 = equal to gear)."""
         total = {n: 0.0 for n in sets}
-        for style in self.styles:
-            # Dungeon fights vary far more, the same error would take 20 times as long
-            err = float(error) * (1.7 if style == "DungeonSlice" else 1)
+        for style, weight in self.styles.items():
+            err = float(error) * ERROR_FACTOR.get(style, 1)
             lines = [self.profile]
             if style in self.talents:
                 lines.append("talents=" + self.talents[style])
@@ -284,7 +294,7 @@ class Sim:
             if set(res) != set(sets):
                 sys.exit("simc returned %d of %d sets" % (len(res), len(sets)))
             for n, v in res.items():
-                total[n] += v / base / len(self.styles)
+                total[n] += v / base * weight
             self.count += len(sets) + 1
         return total
 
@@ -385,7 +395,7 @@ def main():
     a.add_argument("--fine", default="0.1")
     a.add_argument("--threads", type=int, default=os.cpu_count())
     o = a.parse_args()
-    styles = {"raid": ["Patchwerk"], "mythicplus": ["DungeonSlice"], "overall": ["Patchwerk", "DungeonSlice"]}[o.view]
+    styles = STYLES[o.view]
     talents = {"DungeonSlice": o.talents_mplus} if o.talents_mplus else {}
     pool = build_pool(load_items(o.simc), o.spec, o.view)
     log(o.spec, o.view, {s: len(c) for s, c in pool.items()})

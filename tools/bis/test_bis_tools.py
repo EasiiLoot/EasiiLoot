@@ -54,6 +54,12 @@ class Pool(unittest.TestCase):
             self.assertEqual(crafted[0].ilvl, 331)
 
 
+class Weights(unittest.TestCase):
+    def test_weights_add_up(self):
+        for view, styles in simbis.STYLES.items():
+            self.assertAlmostEqual(sum(styles.values()), 1, msg=view)
+
+
 class FakeSim:
     """Scores gear by a hidden value per item instead of simulating it."""
     count, started = 0, 0

@@ -11,7 +11,7 @@
 ## Simulated lists
 
 - Starting point is SimulationCraft's own profile of the spec: talents, enchants, gems and consumables stay as they are. The M+ simulation uses a Mythic+ talent build from a public guide.
-- Raid list: one target for five minutes (`Patchwerk`). M+ list: `DungeonSlice`. Overall list: mean of both.
+- Fights last five minutes. Raid list: half one target (`Patchwerk`), half a boss with adds (`HecticAddCleave`). M+ list: `DungeonSlice`. Overall list: half raid, half dungeon. One target alone would favour stats that are worth little as soon as adds appear, for example haste for Beast Mastery.
 - Items count fully upgraded: 334, neck, trinkets and weapons 341, The Coiled Altar and Ula'tek 344, crafted 331 or 337.
 - Head, shoulders, chest, hands and legs are always the class set. The tool compares which item to convert at the Catalyst, since the set piece keeps its stats.
 - At most two crafted items with an embellishment: Arcanoweave Lining on armor, Hunter's Ritual Stone on weapons and off-hands. Other embellishments are not compared.
