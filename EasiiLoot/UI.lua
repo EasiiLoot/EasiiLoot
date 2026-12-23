@@ -208,6 +208,11 @@ local function fmtDate(ts)
     return date(ns.lang == "de" and "%d.%m.%Y %H:%M" or "%Y-%m-%d %H:%M", ts)
 end
 
+local function fmtDay(ts)
+    if not ts or ts == 0 or not date then return "-" end
+    return date(ns.lang == "de" and "%d.%m.%Y" or "%Y-%m-%d", ts)
+end
+
 local function buildItemString(it)
     local bonus = it.bonusIds
     if type(bonus) == "string" and bonus ~= "" then
@@ -1510,6 +1515,12 @@ local function CreateBiSPanel(parent)
         local specId = shownSpec()
         local view = UI:GetBiSView()
         local list = EL:GetBiSList(specId, view)
+        -- Andere Liste: wieder oben anfangen
+        local shown = tostring(specId) .. view
+        if self.shownList ~= shown then
+            self.shownList = shown
+            scroll:SetVerticalScroll(0)
+        end
         views:Update()
         local label, icon = L.NO_DATA, nil
         if specId then label, icon = EL:GetSpecLabel(specId) end
@@ -1562,8 +1573,8 @@ local function CreateBiSPanel(parent)
         end
         progress:SetText(L.BIS_PROGRESS:format(have, total))
         note:SetText(state == "loading" and L.BIS_LOADING or state == "partial" and L.BIS_PARTIAL
-            or EL:IsBiSListOld(list) and L.BIS_OLD:format(fmtDate(list.updated))
-            or L.BIS_SOURCE:format(fmtDate(list.updated)))
+            or EL:IsBiSListOld(list) and L.BIS_OLD:format(fmtDay(list.updated))
+            or L.BIS_SOURCE:format(fmtDay(list.updated)))
         content:SetHeight(math.max(y, 1))
         scroll:UpdateBar()
         if state == "loading" and not self.retry then
