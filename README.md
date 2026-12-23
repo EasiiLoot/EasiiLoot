@@ -2,17 +2,15 @@
 
 **Raidbots Droptimizer results in World of Warcraft.** EasiiLoot shows your best expected upgrade for every dungeon, raid boss and bonus roll directly in game, so you know where to spend your keys and your time.
 
-> Addon v1.1.0, Companion v1.3.0. Retail only. Questions, bugs and ideas: [EasiiLoot Discord](https://discord.gg/kCBU3ZPDMb).
+> Addon v1.1.0. Retail only. Questions, bugs and ideas: [EasiiLoot Discord](https://discord.gg/kCBU3ZPDMb).
 
 ## How it works
 
 1. Run a [Raidbots](https://www.raidbots.com) Droptimizer for your raid and/or Mythic+ dungeons. Healers run the Upgrade Finder on [QE Live](https://questionablyepic.com/live/upgradefinder) instead.
-2. Paste the report links into the **EasiiLoot Companion** (Windows app). It builds one import string and copies it for you.
-3. In game: `/eloot import`, paste, **Import**.
+2. In game, log in on the simmed character and spec, type `/eloot import` and paste the report link. EasiiLoot shows you the address of the page to copy.
+3. Open that address in your browser, copy the whole page (Ctrl+A, Ctrl+C), paste it into the same field and click **Import**. Do this once per report.
 
-The Companion never writes into your WoW folder. It only produces a string to copy.
-
-**Without the Companion:** paste the report link into the import field. EasiiLoot shows you the address of the report's `data.csv`. Open it in your browser, copy the whole page and paste it into the same field. Do this once per report, logged in on the simmed character and spec, because the file names neither spec nor realm. QE Live links work the same way and already contain spec and realm.
+Raidbots' `data.csv` names neither spec nor realm, that is why EasiiLoot uses the character and spec you are logged in with. QE Live reports already contain both.
 
 ## Features
 
@@ -33,16 +31,13 @@ The Companion never writes into your WoW folder. It only produces a string to co
 | Path | What |
 |---|---|
 | `EasiiLoot/` | The addon. Copy this folder to `World of Warcraft/_retail_/Interface/AddOns/`. |
-| `companion/` | EasiiLoot Companion, a portable Windows app (Go + WebView2). See [companion/BUILD.md](companion/BUILD.md). |
+| `companion/` | EasiiLoot Companion v1.2.0, an optional portable Windows app (Go + WebView2). See [companion/BUILD.md](companion/BUILD.md). |
 | `tools/` | `raidbots_to_import.py`, the Python reference implementation of the converter, plus test fixtures. |
 | `docs/` | [Import format, SavedVariables and addon messages](docs/FORMAT.md). |
 
 ## Installation
 
-Download the latest release from the [Releases](../../releases) page:
-
-- **Addon:** unzip `EasiiLoot` into `World of Warcraft/_retail_/Interface/AddOns/`.
-- **Companion:** `EasiiLoot-Companion.exe` is portable, no installer. It needs the Microsoft Edge WebView2 Runtime (preinstalled on Windows 10/11). Windows SmartScreen may warn because the file is not code-signed yet: *More info* → *Run anyway*.
+Get EasiiLoot from [CurseForge](https://www.curseforge.com/wow/addons/easiiloot), or download the latest release from the [Releases](../../releases) page and unzip `EasiiLoot` into `World of Warcraft/_retail_/Interface/AddOns/`.
 
 ## Commands
 
@@ -64,9 +59,11 @@ Download the latest release from the [Releases](../../releases) page:
 | `/eloot bonus` | Hide or show the bonus roll tab |
 | `/eloot grouptest` | Add two local test members to the group tab |
 
-## Without the Companion
+## Other ways to import
 
-`tools/raidbots_to_import.py` uses only the Python standard library and builds the same string:
+**EasiiLoot Companion (optional, Windows):** turns several Raidbots links into one import string at once. It never writes into your WoW folder. Version 1.2.0 stays available as a [download](https://github.com/EasiiLoot/EasiiLoot/releases/download/v1.0.4/EasiiLoot-Companion-v1.2.0.zip) and works with the current addon. It does not support QE Live. It needs the Microsoft Edge WebView2 Runtime (preinstalled on Windows 10/11). SmartScreen may warn because the file is not code-signed: *More info* → *Run anyway*.
+
+**Python script:** `tools/raidbots_to_import.py` uses only the standard library and builds the same string, for Raidbots and QE Live:
 
 ```sh
 python tools/raidbots_to_import.py https://www.raidbots.com/simbot/report/<RaidReportID> <MPlusReportID>
@@ -76,7 +73,7 @@ python tools/raidbots_to_import.py https://www.raidbots.com/simbot/report/<RaidR
 
 ## Releasing
 
-Bump `## Version` in `EasiiLoot/EasiiLoot.toc` (and the Companion version in `companion/winres/winres.json` if it changed), commit, then push a matching tag, e.g. `git tag v1.0.1 && git push origin v1.0.1`. The [Release workflow](.github/workflows/release.yml) tests and builds both files and publishes them as a pre-release.
+Bump `## Version` in `EasiiLoot/EasiiLoot.toc`, add a `## vX.Y.Z` section to `CHANGELOG.md`, commit, then push a matching tag, e.g. `git tag v1.0.1 && git push origin v1.0.1`. The [Release workflow](.github/workflows/release.yml) publishes the addon on GitHub and CurseForge. It does not build the Companion.
 
 ## Not affiliated
 

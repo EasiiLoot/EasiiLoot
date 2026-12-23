@@ -67,8 +67,8 @@ def main():
     dungeons = {1322: [(1004, 1)], 1304: [(1005, 2)]}
     g, EL = boot(raids, dungeons)
     L = g.ns.L
-    raid, dung = read("companion/testdata/qe_raid.json"), read("companion/testdata/qe_dungeon.json")
-    static = [json.loads(read("companion/testdata/static_items.json")), json.loads(read("companion/testdata/static_instances.json"))]
+    raid, dung = read("tools/testdata/qe_raid.json"), read("tools/testdata/qe_dungeon.json")
+    static = [json.loads(read("tools/testdata/static_items.json")), json.loads(read("tools/testdata/static_instances.json"))]
 
     # link
     url = "https://questionablyepic.com/live/upgradereport/qeraidreport"

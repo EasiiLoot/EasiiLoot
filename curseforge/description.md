@@ -8,7 +8,9 @@ See your Raidbots Droptimizer or QE Live results in game. EasiiLoot shows the be
 2. In game, log in on the character you simmed, switch to that spec, type `/eloot import` and paste the report link. EasiiLoot shows you the address of the page to copy.
 3. Open that address in your browser, copy the whole page (Ctrl+A, Ctrl+C), paste it into the same field and click **Import**.
 
-**Prefer an app?** The **EasiiLoot Companion** for Windows turns several report links into one import string and copies it for you. It never touches your WoW folder. Get it from the [GitHub releases](https://github.com/EasiiLoot/EasiiLoot/releases). The repository also has a Python script that builds the same string.
+No extra program needed, it works on any system.
+
+**Already using the EasiiLoot Companion?** The Windows app still works and turns several Raidbots links into one import string. [Download version 1.2.0](https://github.com/EasiiLoot/EasiiLoot/releases/download/v1.0.4/EasiiLoot-Companion-v1.2.0.zip). It does not support QE Live.
 
 ## Features
 
@@ -43,7 +45,6 @@ See your Raidbots Droptimizer or QE Live results in game. EasiiLoot shows the be
 
 - Retail only.
 - The data is only as fresh as your last sim. EasiiLoot warns you when your equipped gear has changed since then.
-- The Companion is not code-signed yet, so Windows SmartScreen may warn the first time. Click *More info*, then *Run anyway*.
 
 ## Feedback, Discord and source
 

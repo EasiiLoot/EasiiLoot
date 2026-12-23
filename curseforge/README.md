@@ -5,7 +5,7 @@ Texts for the CurseForge project. Paste them by hand in the CurseForge authors c
 | Field | Value |
 |---|---|
 | Name | EasiiLoot |
-| Summary | Raidbots Droptimizer results in game: your best upgrade for every dungeon, raid boss and bonus roll. |
+| Summary | Raidbots Droptimizer and QE Live results in game, no extra app needed: your best upgrade for every dungeon, raid boss and bonus roll. |
 | Main category | Data Export (also: Boss Encounters, Dungeons & Raids, Tooltip) |
 | License | MIT License |
 | Source | https://github.com/EasiiLoot/EasiiLoot |

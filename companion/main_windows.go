@@ -19,7 +19,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const version = "1.3.0"
+const version = "1.2.0"
 
 var (
 	watchOnce  sync.Once
@@ -54,9 +54,9 @@ func main() {
 	defer w.Destroy()
 	w.SetSize(760, 560, webview2.HintMin)
 
-	w.Bind("elGenerate", func(text string, replace bool, qeLevel string) {
+	w.Bind("elGenerate", func(text string, replace bool) {
 		go func() {
-			res := Generate(text, replace, qeLevel, func(d, t int) {
+			res := Generate(text, replace, func(d, t int) {
 				w.Dispatch(func() { w.Eval("window.elProgress(" + itoa(d) + "," + itoa(t) + ")") })
 			})
 			b, _ := json.Marshal(res)
@@ -81,7 +81,7 @@ func main() {
 		os.MkdirAll(dataDir, 0o755)
 		os.WriteFile(settingsFile, b, 0o644)
 	})
-	// Zwischenablage überwachen: neue Raidbots- und QE-Live-Links an die Oberfläche melden
+	// Zwischenablage überwachen: neue Raidbots-Links an die Oberfläche melden
 	w.Bind("elWatchStart", func() {
 		watchOnce.Do(func() {
 			go func() {
@@ -94,9 +94,6 @@ func main() {
 							var ids []string
 							for _, m := range reURLIDAll.FindAllStringSubmatch(txt, 20) {
 								ids = append(ids, "https://www.raidbots.com/simbot/report/"+m[1])
-							}
-							for _, m := range reQEURL.FindAllStringSubmatch(txt, 20) {
-								ids = append(ids, "https://questionablyepic.com/live/upgradereport/"+m[1])
 							}
 							if len(ids) > 0 {
 								b, _ := json.Marshal(ids)

@@ -118,7 +118,7 @@ Source: `https://questionablyepic.com/api/getUpgradeReport.php?reportID=<id>`, t
 
 ### QE Live directly in the addon
 
-`EasiiLoot/QELive.lua` converts the same report in game. The user pastes the link, opens the `getUpgradeReport.php` address in the browser and pastes the whole page back. Differences to the Companion: always `max`, bosses and dungeons come from the Adventure Guide, and tier pieces from the `TIER` table, which has to be renewed every season (tokens in `encounter-items.json`, field `contains`). `content` (`Raid`/`Dungeon`) is stored per instance so that a raid report does not overwrite a matching dungeon report of about the same age.
+`EasiiLoot/QELive.lua` converts the same report in game. The user pastes the link, opens the `getUpgradeReport.php` address in the browser and pastes the whole page back. Differences to `tools/raidbots_to_import.py`: always `max`, bosses and dungeons come from the Adventure Guide, and tier pieces from the `TIER` table, which has to be renewed every season (tokens in `encounter-items.json`, field `contains`). `content` (`Raid`/`Dungeon`) is stored per instance so that a raid report does not overwrite a matching dungeon report of about the same age.
 
 ## Group addon messages
 
