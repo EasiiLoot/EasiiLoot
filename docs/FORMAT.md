@@ -53,6 +53,15 @@ RBDT1:<Base64( zlib( UTF-8 JSON ) )>
 
 Import rules: items with `dps <= 0` are dropped. Identical `itemId` + `encounterId` (for example ring 1 / ring 2) is reduced to the best value. A report replaces existing data with the same `kind:instanceId:difficulty`; everything else is kept, so raid and M+ reports can be imported one after another.
 
+## Raidbots `data.csv` pasted into the addon
+
+`EasiiLoot/RaidbotsCSV.lua` turns the raw text of `/simbot/report/<id>/data.csv` into the payload above.
+
+- Columns `name,dps_mean,…`; only the first two are used. The first row without `/` in the name is the character (baseline), item rows use the same name format as `data.json` (see below).
+- Not in the file: spec, class, realm, gear, sim date, bonus IDs, item and instance names. The addon uses the logged-in character (the name must match), its active spec and current gear, and the import time. Without bonus IDs the item tooltip shows the base item; the simulated item level is listed separately.
+- M+ rows do not name the dungeon (`instanceId <= 0`). The addon reads the loot lists of the current season's dungeons from the Encounter Journal and looks up the item, or the source item for catalyst rows. Items without a match are skipped and counted in the import message.
+- Rows `-1/<dungeonInstanceId>/dungeon-mythic-weekly…` mark a bonus roll report. A bonus roll report without any dungeon row cannot be told apart from a raid vault report and is imported as raid.
+
 ## SavedVariables
 
 File: `WTF/Account/<ACCOUNT>/SavedVariables/EasiiLoot.lua`
