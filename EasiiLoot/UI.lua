@@ -1790,6 +1790,8 @@ local function CreateSettingsPanel(parent)
         function(v) ui().tooltip = v end)
     toggle("OPT_LOOT", "SET_LOOT_DESC", function() return ui().lootPopup ~= false end,
         function(v) ui().lootPopup = v end)
+    toggle("OPT_ROLLS", "SET_ROLLS_DESC", function() return ui().rolls ~= false end,
+        function(v) ui().rolls = v EL:RefreshRolls() end)
     toggle("SET_SOUND", "SET_SOUND_DESC", function() return ui().lootSound ~= false end,
         function(v) ui().lootSound = v end)
     stepper("SET_MINPCT", "SET_MINPCT_DESC", { 0.05, 0.1, 0.25, 0.5, 1, 2 },

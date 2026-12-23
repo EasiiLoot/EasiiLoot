@@ -243,9 +243,25 @@ function EL:GetUpgradeIndex()
     return idx
 end
 
+-- Upgrade-Einträge eines Items, bestes zuerst. Set-Marken stehen im Sim nicht selbst,
+-- sondern als die Setteile, die man für sie bekommt.
+function EL:GetUpgradeList(itemId)
+    local idx = itemId and self:GetUpgradeIndex()
+    if not idx then return nil end
+    if idx[itemId] then return idx[itemId] end
+    local pieces = EL.TOKENS and EL.TOKENS[itemId]
+    if not pieces then return nil end
+    local list = {}
+    for _, piece in ipairs(pieces) do
+        for _, e in ipairs(idx[piece] or {}) do list[#list + 1] = e end
+    end
+    table.sort(list, function(a, b) return a.item.pct > b.item.pct end)
+    return list[1] and list or nil
+end
+
 -- Bester Eintrag für ein Item; bevorzugt gleiches Itemlevel
 function EL:FindUpgrade(itemId, ilvl)
-    local list = itemId and self:GetUpgradeIndex()[itemId]
+    local list = self:GetUpgradeList(itemId)
     if not list then return nil end
     if ilvl then
         for _, e in ipairs(list) do
@@ -684,6 +700,12 @@ if CreateFrame then
                 EL.TestLootPopup(link, id, n == 1 and UnitName("player") or ("Testspieler" .. n))
                 if n >= 3 then break end
             end
+        elseif msg == "roll" then
+            EL.db.ui.rolls = EL.db.ui.rolls == false
+            EL:RefreshRolls()
+            print(EL:Tag() .. (EL.db.ui.rolls and L.TOGGLE_ON or L.TOGGLE_OFF):format(L.OPT_ROLLS))
+        elseif msg == "testroll" then
+            EL:ToggleRollTest()
         elseif msg == "bonus" then
             EL:ToggleBonusTab()
         elseif msg == "minimap" then

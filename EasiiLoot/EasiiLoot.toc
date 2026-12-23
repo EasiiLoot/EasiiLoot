@@ -16,3 +16,4 @@ Features.lua
 Group.lua
 UI.lua
 Minimap.lua
+Rolls.lua
