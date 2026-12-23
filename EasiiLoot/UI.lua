@@ -25,12 +25,14 @@ local WHITE = "Interface\\Buttons\\WHITE8X8"
 local FRAME_W, FRAME_H = 860, 560
 local SIDEBAR_W = 210
 local HEADER_H, ITEM_H = 34, 26
+local NAV_TOP, NAV_STEP, NAV_H = 90, 37, 35
 
 local TABS = {
     { key = "import",  label = "NAV_IMPORT",   sub = "SUB_IMPORT",   icon = "Interface\\Icons\\INV_Inscription_Scroll" },
     { key = "dungeon", label = "NAV_DUNGEONS", sub = "SUB_DUNGEONS", icon = "Interface\\Icons\\INV_Relics_Hourglass" },
     { key = "raid",    label = "NAV_RAIDS",    sub = "SUB_RAIDS",    icon = "Interface\\Icons\\Achievement_Boss_Ragnaros" },
     { key = "bonus",   label = "NAV_BONUS",    sub = "SUB_BONUS",    icon = "Interface\\Icons\\INV_Misc_Coin_02", optional = "bonus" },
+    { key = "bis",     label = "NAV_BIS",      sub = "SUB_BIS",      icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01" },
     { key = "plan",    label = "NAV_PLAN",     sub = "SUB_PLAN",     icon = "Interface\\Icons\\INV_Misc_Note_06" },
     { key = "group",   label = "NAV_GROUP",    sub = "SUB_GROUP",    icon = "Interface\\Icons\\Achievement_GuildPerk_EverybodysFriend" },
     { key = "settings", label = "NAV_SETTINGS", sub = "SUB_SETTINGS", icon = "Interface\\Icons\\Trade_Engineering", hidden = true },
@@ -206,12 +208,20 @@ local function fmtDate(ts)
     return date(ns.lang == "de" and "%d.%m.%Y %H:%M" or "%Y-%m-%d %H:%M", ts)
 end
 
+local function fmtDay(ts)
+    if not ts or ts == 0 or not date then return "-" end
+    return date(ns.lang == "de" and "%d.%m.%Y" or "%Y-%m-%d", ts)
+end
+
 local function buildItemString(it)
     local bonus = it.bonusIds
     if type(bonus) == "string" and bonus ~= "" then
         local t = {}
         for b in bonus:gmatch("%d+") do t[#t + 1] = b end
         bonus = t
+    end
+    if (type(bonus) ~= "table" or #bonus == 0) and EL.BonusForIlvl then
+        bonus = EL.BonusForIlvl(it.itemId, it.ilvl)
     end
     if type(bonus) == "table" and #bonus > 0 then
         return string.format("item:%d%s%d:%s", it.itemId, string.rep(":", 12), #bonus, table.concat(bonus, ":"))
@@ -253,8 +263,8 @@ end
 
 local function CreateNavButton(parent, tab, index)
     local b = CreateFrame("Button", nil, parent)
-    b:SetSize(SIDEBAR_W - 1, 40)
-    b:SetPoint("TOPLEFT", 0, -96 - (index - 1) * 42)
+    b:SetSize(SIDEBAR_W - 1, NAV_H)
+    b:SetPoint("TOPLEFT", 0, -NAV_TOP - (index - 1) * NAV_STEP)
     b.sel = Fill(b, { T.accent[1], T.accent[2], T.accent[3], 0.14 })
     b.hover = Fill(b, { 1, 1, 1, 0.04 })
     b.hover:Hide()
@@ -480,7 +490,9 @@ end
 
 -- Schreibgeschütztes Feld mit dem Discord-Link: WoW kann keine URLs öffnen,
 -- daher Klick = alles markieren, kopieren mit Strg+C.
-local function DiscordField(parent, width)
+-- Feld zum Kopieren einer festen Adresse; getURL liefert den Inhalt (Standard: Discord)
+local function DiscordField(parent, width, getURL)
+    getURL = getURL or function() return EL.DISCORD_URL end
     local box = CreateFrame("Frame", nil, parent)
     box:SetSize(width, 26)
     Fill(box, T.itemRow)
@@ -491,16 +503,41 @@ local function DiscordField(parent, width)
     eb:SetAutoFocus(false)
     eb:SetFont(FONT, 11, "")
     eb:SetTextColor(T.text[1], T.text[2], T.text[3])
-    eb:SetText(EL.DISCORD_URL)
+    eb:SetText(getURL())
     eb:SetCursorPosition(0)
     eb:SetScript("OnTextChanged", function(self)
-        if self:GetText() ~= EL.DISCORD_URL then self:SetText(EL.DISCORD_URL) self:HighlightText() end
+        if self:GetText() ~= getURL() then self:SetText(getURL()) self:HighlightText() end
     end)
     eb:SetScript("OnEditFocusGained", function(self) self:HighlightText() boxBorder:SetColor(T.accent) end)
     eb:SetScript("OnEditFocusLost", function(self) self:HighlightText(0, 0) self:SetCursorPosition(0) boxBorder:SetColor(T.border) end)
     eb:SetScript("OnMouseUp", function(self) self:HighlightText() end)
     eb:SetScript("OnEscapePressed", eb.ClearFocus)
     eb:SetScript("OnEnterPressed", eb.ClearFocus)
+    box.edit = eb
+    return box
+end
+
+-- Drei Knöpfe Gesamt / M+ / Raid; get liefert die Auswahl, set übernimmt sie
+local function ViewButtons(parent, w, h, get, set)
+    local box = CreateFrame("Frame", nil, parent)
+    box:SetSize(#EL.BIS_VIEWS * (w + 6) - 6, h)
+    local buttons = {}
+    function box:Update()
+        for _, b in ipairs(buttons) do
+            b.active = b.key == get()
+            local c = b.active and T.accent or T.textDim
+            b.text:SetTextColor(c[1], c[2], c[3])
+            b.border:SetColor(b.active and T.accent or T.border)
+        end
+    end
+    for i, v in ipairs(EL.BIS_VIEWS) do
+        local b = FlatButton(box, "", w, h)
+        b.key = v.key
+        b:SetPoint("LEFT", (i - 1) * (w + 6), 0)
+        LT(b.text, function() return L[v.label] end)
+        b:SetScript("OnClick", function() set(v.key) box:Update() end)
+        buttons[i] = b
+    end
     return box
 end
 
@@ -549,15 +586,69 @@ local function CreateImportPanel(parent)
     pvTitle:SetPoint("TOPLEFT", 0, -6)
     local pvDetails = Text(preview, 12, T.text)
     pvDetails:SetPoint("TOPLEFT", pvTitle, "BOTTOMLEFT", 0, -10)
+    pvDetails:SetPoint("RIGHT", 0, 0)
+    pvDetails:SetWordWrap(true)
     local pvSnippet = Text(preview, 10, T.textDim)
     pvSnippet:SetPoint("TOPLEFT", pvDetails, "BOTTOMLEFT", 0, -10)
     pvSnippet:SetPoint("RIGHT", 0, 0)
     local pvHint = Text(preview, 12, T.accent)
     pvHint:SetPoint("TOPLEFT", pvSnippet, "BOTTOMLEFT", 0, -16)
+    pvHint:SetPoint("RIGHT", 0, 0)
+    pvHint:SetWordWrap(true)
+
+    -- Raidbots-Link: Adresse der data.csv zum Kopieren anbieten
+    local linkURL = ""
+    local linkField = DiscordField(preview, 420, function() return linkURL end)
+    linkField:SetPoint("TOPLEFT", pvTitle, "BOTTOMLEFT", 0, -8)
+    linkField:Hide()
+    local linkHelp = Text(preview, 11, T.text)
+    linkHelp:SetPoint("TOPLEFT", linkField, "BOTTOMLEFT", 0, -8)
+    linkHelp:SetPoint("RIGHT", 0, 0)
+    linkHelp:SetWordWrap(true)
+    linkHelp:Hide()
+    -- Nach Strg+C zurück ins Eingabefeld, damit das nächste Strg+V dort landet
+    linkField.edit:SetScript("OnKeyDown", function(_, key)
+        if key == "C" and (IsControlKeyDown() or (IsMetaKeyDown and IsMetaKeyDown())) then
+            C_Timer.After(0.1, function() if linkField:IsShown() then edit:SetFocus() end end)
+        end
+    end)
+
+    local function setLinkMode(on)
+        linkField:SetShown(on)
+        linkHelp:SetShown(on)
+        pvDetails:SetShown(not on)
+        pvSnippet:SetShown(not on)
+        pvHint:SetShown(not on)
+    end
+
+    local function matchLink(text)
+        local id = EL.MatchReportLink(text)
+        if id then return EL.CSVLink(id), L.LINK_DETECTED end
+        id = EL.MatchQELink(text)
+        if id then return EL.QELink(id), L.QE_LINK_DETECTED end
+    end
+
+    local function showLink(url, title)
+        p.pending = nil
+        linkURL = url
+        linkField.edit:SetText(linkURL)
+        linkHelp:SetText(L.LINK_HOWTO)
+        pvTitle:SetTextColor(T.good[1], T.good[2], T.good[3])
+        pvTitle:SetText(title)
+        setLinkMode(true)
+        preview:Show()
+        placeholder:Hide()
+        linkField.edit:SetFocus()
+    end
 
     local function showPreview(text)
         p.pending = text
-        local data, err = EL:DecodeImportString(text)
+        setLinkMode(false)
+        local data, err, state = EL:DecodeImportString(text)
+        p.pendingCSV = (data and data.fromCSV) or state == "loading"
+        if state == "loading" then
+            C_Timer.After(0.5, function() if p.pending == text then showPreview(text) end end)
+        end
         local kb = string.format("%.1f k", #text / 1000)
         if data then
             local nR, nD = 0, 0
@@ -567,16 +658,17 @@ local function CreateImportPanel(parent)
             end
             local who = type(data.character) == "table" and data.character.name or (UnitName and UnitName("player")) or "?"
             pvTitle:SetTextColor(T.good[1], T.good[2], T.good[3])
-            pvTitle:SetText(L.STR_DETECTED)
+            pvTitle:SetText(data.fromCSV and L.CSV_DETECTED or data.fromQE and L.QE_DETECTED or L.STR_DETECTED)
             pvDetails:SetText(L.STR_DETAILS:format(who, nR, nD, kb))
-            pvHint:SetText(L.STR_READY)
+            pvHint:SetText(data.fromCSV and L.CSV_FOR_SPEC:format(data.character.spec or who)
+                or data.fromQE and (data.reports[1].content == "Dungeon" and L.QE_CONTENT_DUNGEON or L.QE_CONTENT_RAID) or L.STR_READY)
         else
             pvTitle:SetTextColor(T.accent[1], T.accent[2], T.accent[3])
-            pvTitle:SetText(L.STR_INVALID)
+            pvTitle:SetText(state == "loading" and (EL.IsQELive(text) and L.QE_DETECTED or L.CSV_DETECTED) or L.STR_INVALID)
             pvDetails:SetText(err or "")
             pvHint:SetText("")
         end
-        pvSnippet:SetText(text:sub(1, 70) .. (#text > 70 and " ..." or ""))
+        pvSnippet:SetText((text:sub(1, 70):gsub("[\r\n]+", "  ")) .. (#text > 70 and " ..." or ""))
         preview:Show()
         placeholder:Hide()
     end
@@ -588,8 +680,21 @@ local function CreateImportPanel(parent)
         placeholder:Show()
     end
 
-    local function sync(self, userInput)
+    local sync
+    function sync(self, userInput)
         local text = self:GetText()
+        local reportId = userInput and matchLink(text)
+        if reportId and not self.checkPending then
+            -- wie unten: erst im nächsten Frame, falls das Einfügen zeichenweise ankommt
+            self.checkPending = true
+            C_Timer.After(0, function()
+                self.checkPending = nil
+                local url, title = matchLink(self:GetText())
+                if not url then return sync(self, true) end
+                self:SetText("")
+                showLink(url, title)
+            end)
+        end
         if userInput and #text > 200 and not self.checkPending then
             -- Einfügen kann zeichenweise ankommen: erst im nächsten Frame übernehmen,
             -- dann Feld leeren (die Vorschau zeigt den Inhalt)
@@ -607,13 +712,13 @@ local function CreateImportPanel(parent)
             end)
         end
         if self.checkPending then return end
-        if text ~= "" and p.pending then
+        if text ~= "" and preview:IsShown() then
             p.pending = nil
             preview:Hide()
         end
         content:SetHeight(math.max(self:GetHeight(), 1))
         scroll:UpdateBar()
-        placeholder:SetShown(text == "" and not p.pending)
+        placeholder:SetShown(text == "" and not preview:IsShown())
     end
     edit:SetScript("OnTextChanged", sync)
     edit:SetScript("OnSizeChanged", function(self) sync(self, false) end)
@@ -711,10 +816,13 @@ local function CreateImportPanel(parent)
     LT(commDesc, function() return L.SET_DISCORD_DESC end)
 
     function p:Refresh()
+        -- Raidbots-Export hängt an der aktiven Spec: Vorschau nach einem Wechsel aktualisieren
+        if p.pending and p.pendingCSV then showPreview(p.pending) end
         local profile = EL:GetActiveProfile()
         if not profile then
-            info1:SetText(L.NOTHING_IMPORTED)
-            info2:SetText(L.PASTE_HINT)
+            local others = #EL:GetProfiles() > 0
+            info1:SetText(others and L.NO_CHAR_DATA:format((EL:GetPlayerKey())) or L.NOTHING_IMPORTED)
+            info2:SetText(others and L.OTHER_CHARS_HINT or L.PASTE_HINT)
             return
         end
         local nR, nD = 0, 0
@@ -828,6 +936,7 @@ end
 
 local function encounterName(id, fallback)
     if fallback and fallback ~= "" then return fallback end
+    if id == 0 then return L.NO_BOSS end -- QE Live ohne Zuordnung
     if EJ_GetEncounterInfo and id and id > 0 then
         local ok, name = pcall(EJ_GetEncounterInfo, id)
         if ok and name then return name end
@@ -1038,6 +1147,15 @@ local function CreateListPanel(parent, kind)
         row.hl = Fill(row, { 1, 1, 1, 0.05 }, "ARTWORK")
         row.hl:Hide()
         row.icon = row:CreateTexture(nil, "OVERLAY")
+        -- goldener Streifen + Schimmer für BiS-Items
+        row.bis = CreateFrame("Frame", nil, row)
+        row.bis:SetAllPoints()
+        local gold = Tex(row.bis, "ARTWORK", { 1, 0.82, 0, 1 })
+        gold:SetPoint("TOPLEFT")
+        gold:SetPoint("BOTTOMLEFT")
+        gold:SetWidth(3)
+        Fill(row.bis, { 1, 0.82, 0, 0.07 })
+        row.bis:Hide()
         row.icon:SetSize(ITEM_H - 6, ITEM_H - 6)
         row.icon:SetPoint("LEFT", 66, 0)
         row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -1066,8 +1184,10 @@ local function CreateListPanel(parent, kind)
             EL.suppressTooltip = false
             GameTooltip:AddLine(" ")
             local a = T.accent
+            local bis = EL:GetBiSTooltip(r.item.itemId, true)
+            if bis then GameTooltip:AddLine(bis, 1, 0.82, 0) end
             GameTooltip:AddDoubleLine(L.TT_UPGRADE,
-                string.format("+%s DPS (%s)", fmtNumber(r.item.dps), fmtPct(r.item.pct)), a[1], a[2], a[3], 1, 1, 1)
+                string.format("+%s %s (%s)", fmtNumber(r.item.dps), r.metric or "DPS", fmtPct(r.item.pct)), a[1], a[2], a[3], 1, 1, 1)
             if r.item.ilvl then
                 GameTooltip:AddDoubleLine(L.TT_ILVL, tostring(r.item.ilvl), a[1], a[2], a[3], 1, 1, 1)
             end
@@ -1115,6 +1235,7 @@ local function CreateListPanel(parent, kind)
         local hideOwned = EL.db.ui.hideOwned
         self.ownBtn.text:SetText((hideOwned and "|c" .. ns.accentHex .. "[x]|r " or "[  ] ") .. L.OPT_OWNED:upper())
         self.ownBtn:SetWidth(self.ownBtn.text:GetStringWidth() + 2)
+        local metric -- "DPS" | "HPS" der gerade gezeichneten Instanz
         local function addGroup(key, title, sub, items, best, portId, showBoss, bossId)
             if hideOwned then
                 local keep = {}
@@ -1135,7 +1256,9 @@ local function CreateListPanel(parent, kind)
             h.name:SetText(title)
             local nc = n > 0 and T.text or T.textDim
             h.name:SetTextColor(nc[1], nc[2], nc[3])
-            h.diff:SetText(sub or "")
+            local nBiS = 0
+            for _, it in ipairs(items) do if EL:IsBiS(it.itemId) then nBiS = nBiS + 1 end end
+            h.diff:SetText((sub or "") .. (nBiS > 0 and ("  " .. EL.BIS_STAR .. " |cffffd100" .. nBiS .. " BiS|r") or ""))
             h.bossIcon:SetShown(bossId ~= nil)
             if bossId then
                 setIcon(h.bossIcon, { boss = bossId })
@@ -1174,10 +1297,13 @@ local function CreateListPanel(parent, kind)
                     ni = ni + 1
                     local r = self:GetItemRow(ni)
                     r.item = it
+                    r.metric = metric
                     local name, _, quality, icon = getItemDisplay(it)
                     if not name then requestItem(it.itemId) end
+                    local isBiS = EL:IsBiS(it.itemId)
                     r.icon:SetTexture(icon)
-                    r.name:SetText(name or ("Item " .. it.itemId))
+                    r.name:SetText((isBiS and (EL.BIS_STAR .. " |cffffd100BiS|r  ") or "") .. (name or ("Item " .. it.itemId)))
+                    r.bis:SetShown(isBiS)
                     local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
                     if color then
                         r.name:SetTextColor(color.r, color.g, color.b)
@@ -1225,6 +1351,7 @@ local function CreateListPanel(parent, kind)
             -- Raids: pro Raid eine Überschrift, Bosse nach Upgrade sortiert.
             -- Dungeons: eine gemeinsame Überschrift, Dungeons mit Port-Icon.
             local dungeons = {}
+            metric = EL.MetricLabel(list[1])
             for _, inst in ipairs(list) do
                 if inst.source == "dungeon" then
                     dungeons[#dungeons + 1] = inst
@@ -1256,6 +1383,7 @@ local function CreateListPanel(parent, kind)
             return
         end
         for _, inst in ipairs(list) do
+            metric = EL.MetricLabel(inst)
             if self.kind == "raid" then
                 addSection(EL:GetInstanceName(inst), EL.DifficultyLabel(inst.difficulty), #inst.items > 0, inst.bestPct)
                 for _, g in ipairs(buildBossGroups(inst)) do
@@ -1273,6 +1401,204 @@ local function CreateListPanel(parent, kind)
         scroll:UpdateBar()
     end
 
+    return p
+end
+
+------------------------------------------------------------------------
+-- BiS-Liste
+------------------------------------------------------------------------
+
+-- Im Reiter gewählte Ansicht, anfangs die aus den Einstellungen
+function UI:GetBiSView() return self.bisView or EL:GetBiSPreference() end
+
+local function CreateBiSPanel(parent)
+    local p = CreatePanel(parent)
+    p.rows = {}
+    local ROW_H = 30
+
+    -- Kopfzeile: Spec (bei mehreren Listen umschaltbar) und Fortschritt
+    local specBtn = CreateFrame("Button", nil, p)
+    specBtn:SetPoint("TOPLEFT", 0, 2)
+    specBtn:SetSize(220, 22)
+    specBtn.icon = specBtn:CreateTexture(nil, "ARTWORK")
+    specBtn.icon:SetSize(20, 20)
+    specBtn.icon:SetPoint("LEFT", 0, 0)
+    specBtn.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    specBtn.text = Text(specBtn, 14, T.text)
+    specBtn.text:SetPoint("LEFT", specBtn.icon, "RIGHT", 8, 0)
+    local progress = Text(p, 12, T.textDim)
+    progress:SetPoint("TOPRIGHT", -14, -3)
+    progress:SetJustifyH("RIGHT")
+    local views = ViewButtons(p, 64, 22, function() return UI:GetBiSView() end,
+        function(v) UI.bisView = v p:Refresh() end)
+    views:SetPoint("TOPLEFT", 230, 2)
+
+    local scroll, content = ScrollArea(p)
+    scroll:SetPoint("TOPLEFT", 0, -28)
+    scroll:SetPoint("BOTTOMRIGHT", -14, 20)
+    scroll.onResize = function() if p:IsVisible() then p:Refresh() end end
+    local note = Text(p, 10, T.textDim)
+    note:SetPoint("BOTTOMLEFT", 2, 0)
+    note:SetPoint("RIGHT", -14, 0)
+
+    -- Leerzustand: für diese Spec gibt es (noch) keine Liste
+    local empty = CreateFrame("Frame", nil, p)
+    empty:SetPoint("TOPLEFT", 0, -50)
+    empty:SetPoint("BOTTOMRIGHT", 0, 0)
+    local emptyTitle = Text(empty, 15, T.text)
+    emptyTitle:SetPoint("TOPLEFT", 0, 0)
+    local function shownSpec()
+        local cur = EL:GetCurrentSpecId()
+        -- Nach einem Spec-Wechsel wieder die eigene Spec zeigen
+        if p.lastSpec ~= cur then p.lastSpec, p.specId = cur, nil end
+        if p.specId then return p.specId end
+        return cur
+    end
+
+    -- Specs zum Umschalten: alle mit Liste, dazu die aktuelle
+    local function choices()
+        local specs, cur = EL:GetBiSSpecs(), EL:GetCurrentSpecId()
+        if cur and not tContains(specs, cur) then table.insert(specs, 1, cur) end
+        return specs
+    end
+    specBtn:SetScript("OnClick", function(b)
+        local specs = choices()
+        if #specs < 2 then return end
+        if MenuUtil and MenuUtil.CreateContextMenu then
+            MenuUtil.CreateContextMenu(b, function(_, root)
+                for _, id in ipairs(specs) do
+                    root:CreateRadio((EL:GetSpecLabel(id)), function() return shownSpec() == id end,
+                        function() p.specId = id p:Refresh() end)
+                end
+            end)
+        end
+    end)
+
+    local pendingLoad = {}
+    local function requestItem(itemId)
+        if pendingLoad[itemId] or not Item or not Item.CreateFromItemID then return end
+        pendingLoad[itemId] = true
+        Item:CreateFromItemID(itemId):ContinueOnItemLoad(function()
+            pendingLoad[itemId] = nil
+            if p:IsVisible() then p:Refresh() end
+        end)
+    end
+
+    local function getRow(i)
+        local r = p.rows[i]
+        if r then return r end
+        r = CreateFrame("Button", nil, content)
+        r:SetHeight(ROW_H)
+        r.bg = Fill(r, T.itemRow)
+        r.hl = Fill(r, { 1, 1, 1, 0.05 }, "ARTWORK")
+        r.hl:Hide()
+        r.slot = Text(r, 11, T.textDim)
+        r.slot:SetPoint("LEFT", 12, 0)
+        r.slot:SetWidth(84)
+        r.icon = r:CreateTexture(nil, "OVERLAY")
+        r.icon:SetSize(ROW_H - 6, ROW_H - 6)
+        r.icon:SetPoint("LEFT", 100, 0)
+        r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        r.right = Text(r, 11, T.text)
+        r.right:SetPoint("RIGHT", -14, 0)
+        r.right:SetJustifyH("RIGHT")
+        r.name = Text(r, 12, T.text)
+        r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, 1)
+        r.name:SetPoint("RIGHT", r.right, "LEFT", -10, 0)
+        r.source = Text(r, 10, T.textDim)
+        r.source:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 8, -1)
+        r.source:SetPoint("RIGHT", r.right, "LEFT", -10, 0)
+        r:SetScript("OnEnter", function(self)
+            self.hl:Show()
+            if not self.item then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            pcall(GameTooltip.SetHyperlink, GameTooltip, buildItemString(self.item))
+            GameTooltip:Show()
+        end)
+        r:SetScript("OnLeave", function(self) self.hl:Hide() GameTooltip:Hide() end)
+        r:SetScript("OnClick", function(self)
+            local _, link = getItemDisplay(self.item)
+            if link and HandleModifiedItemClick then HandleModifiedItemClick(link) end
+        end)
+        p.rows[i] = r
+        return r
+    end
+
+    function p:Refresh()
+        for _, r in ipairs(self.rows) do r:Hide() end
+        local specId = shownSpec()
+        local view = UI:GetBiSView()
+        local list = EL:GetBiSList(specId, view)
+        -- Andere Liste: wieder oben anfangen
+        local shown = tostring(specId) .. view
+        if self.shownList ~= shown then
+            self.shownList = shown
+            scroll:SetVerticalScroll(0)
+        end
+        views:Update()
+        local label, icon = L.NO_DATA, nil
+        if specId then label, icon = EL:GetSpecLabel(specId) end
+        specBtn.icon:SetTexture(icon or 134400)
+        specBtn.text:SetText(label .. (#choices() > 1 and "  |cff8a8a90v|r" or ""))
+        empty:SetShown(not list)
+        scroll:SetShown(list ~= nil)
+        note:SetShown(list ~= nil)
+        progress:SetText("")
+        if not list then
+            emptyTitle:SetText(L.BIS_EMPTY:format(EL:GetBiSViewLabel(view), label))
+            content:SetHeight(1)
+            scroll:UpdateBar()
+            return
+        end
+
+        local rows, state = EL:GetBiSRows(specId, view)
+        local width = math.max(scroll:GetWidth(), 100)
+        local y, have, total = 0, 0, 0
+        for i, e in ipairs(rows) do
+            local r = getRow(i)
+            r.item = e
+            local name, _, quality, tex = getItemDisplay(e)
+            if not name then requestItem(e.itemId) end
+            r.icon:SetTexture(tex)
+            r.slot:SetText(e.slot)
+            local extra = e.tier ~= 3 and L.BIS_ALT
+            r.name:SetText((name or ("Item " .. e.itemId)) .. (extra and ("  |cff8a8a90" .. extra .. "|r") or ""))
+            local c = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+            if c then r.name:SetTextColor(c.r, c.g, c.b) else r.name:SetTextColor(T.text[1], T.text[2], T.text[3]) end
+            r.source:SetText(e.source or "")
+            if e.tier == 3 then
+                total = total + 1
+                if e.owned then have = have + 1 end
+            end
+            if e.owned then
+                r.right:SetText("|cff73d973" .. L.OWNED_TAG:format(e.owned) .. "|r")
+            elseif e.upgrade then
+                r.right:SetText(fmtPct(e.upgrade.item.pct))
+            else
+                r.right:SetText("|cff8a8a90" .. L.BIS_MISSING .. "|r")
+            end
+            local shade = (i % 2 == 0) and 0.095 or 0.08
+            r.bg:SetVertexColor(shade, shade, shade + 0.01, 1)
+            r:ClearAllPoints()
+            r:SetPoint("TOPLEFT", 0, -y)
+            r:SetWidth(width)
+            r:Show()
+            y = y + ROW_H + 1
+        end
+        progress:SetText(L.BIS_PROGRESS:format(have, total))
+        note:SetText(state == "loading" and L.BIS_LOADING or state == "partial" and L.BIS_PARTIAL
+            or EL:IsBiSListOld(list) and L.BIS_OLD:format(fmtDay(list.updated))
+            or L.BIS_SOURCE:format(fmtDay(list.updated)))
+        content:SetHeight(math.max(y, 1))
+        scroll:UpdateBar()
+        if state == "loading" and not self.retry then
+            self.retry = true
+            C_Timer.After(0.5, function()
+                self.retry = nil
+                if self:IsVisible() then self:Refresh() end
+            end)
+        end
+    end
     return p
 end
 
@@ -1716,6 +2042,16 @@ local function CreateSettingsPanel(parent)
         widgets[#widgets + 1] = r
     end
 
+    -- BiS-Liste: eigener Abschnitt ganz oben, weil sie am häufigsten umgestellt wird
+    section("SET_SEC_BIS")
+    local bisRow = rowFrame("SET_BIS", "SET_BIS_DESC")
+    local bisButtons = ViewButtons(bisRow, 64, 24, function() return EL:GetBiSPreference() end,
+        function(v) ui().bisView = v UI.bisView = nil end)
+    bisButtons:SetPoint("RIGHT", -14, 0)
+    bisRow.desc:SetPoint("RIGHT", bisButtons, "LEFT", -10, 0)
+    function bisRow:Update() bisButtons:Update() end
+    widgets[#widgets + 1] = bisRow
+
     -- Farbthema ---------------------------------------------------------
     section("SET_SEC_LOOK")
     local themeRow = CreateFrame("Frame", nil, content)
@@ -1788,8 +2124,12 @@ local function CreateSettingsPanel(parent)
     section("SET_SEC_LOOT")
     toggle("OPT_TOOLTIP", "SET_TOOLTIP_DESC", function() return ui().tooltip ~= false end,
         function(v) ui().tooltip = v end)
+    toggle("OPT_LFG", "SET_LFG_DESC", function() return ui().lfg ~= false end,
+        function(v) ui().lfg = v EL:RefreshLFG() end)
     toggle("OPT_LOOT", "SET_LOOT_DESC", function() return ui().lootPopup ~= false end,
         function(v) ui().lootPopup = v end)
+    toggle("OPT_ROLLS", "SET_ROLLS_DESC", function() return ui().rolls ~= false end,
+        function(v) ui().rolls = v EL:RefreshRolls() end)
     toggle("SET_SOUND", "SET_SOUND_DESC", function() return ui().lootSound ~= false end,
         function(v) ui().lootSound = v end)
     stepper("SET_MINPCT", "SET_MINPCT_DESC", { 0.05, 0.1, 0.25, 0.5, 1, 2 },
@@ -1831,6 +2171,11 @@ function UI:ShowProfileMenu(owner)
     if MenuUtil and MenuUtil.CreateContextMenu then
         MenuUtil.CreateContextMenu(owner, function(_, root)
             root:CreateTitle(L.PROFILES)
+            -- Ohne eigene Daten: Eintrag, um von einem anderen Charakter wieder zurückzuwechseln
+            if not profiles[1].own then
+                root:CreateRadio(EL:GetPlayerKey() .. "  |cff8a8a90" .. L.NO_DATA .. "|r",
+                    function() return activeKey == nil end, function() EL:SetActiveProfile(nil) end)
+            end
             for _, e in ipairs(profiles) do
                 local label = EL:GetSpecIconMarkup(e.profile, 16) .. EL:GetProfileLabel(e.profile) .. "  |cff8a8a90" .. (e.profile.realm or "") .. "|r"
                 root:CreateRadio(label, function() return e.key == activeKey end,
@@ -1879,7 +2224,8 @@ function UI:UpdateChrome()
         f.profIcon:Hide()
         f.profDate:SetText("")
         f.profWarn:SetText("")
-        f.profArrow:SetText("")
+        local n = #EL:GetProfiles()
+        f.profArrow:SetText(n > 0 and ("(" .. n .. ")  v") or "")
     end
     local idx = 0
     for _, b in ipairs(f.navButtons) do
@@ -1890,7 +2236,7 @@ function UI:UpdateChrome()
         if vis then
             idx = idx + 1
             b:ClearAllPoints()
-            b:SetPoint("TOPLEFT", 0, -96 - (idx - 1) * 42)
+            b:SetPoint("TOPLEFT", 0, -NAV_TOP - (idx - 1) * NAV_STEP)
         end
     end
     for _, lb in ipairs(f.langButtons) do
@@ -1910,6 +2256,7 @@ function UI:Ensure()
     f.panels.dungeon = CreateListPanel(f, "dungeon")
     f.panels.raid = CreateListPanel(f, "raid")
     f.panels.bonus = CreateListPanel(f, "bonus")
+    f.panels.bis = CreateBiSPanel(f)
     f.panels.plan = CreatePlanPanel(f)
     f.panels.group = CreateGroupPanel(f)
     f.panels.settings = CreateSettingsPanel(f)
@@ -1982,6 +2329,7 @@ function EL:ShowUI(tab)
     if blockedByCombat() then return end
     if not self.db then self:InitDB() end
     local f = UI:Ensure()
+    if self:HasBiSDatabase() then self:PreloadBiSSources() end
     f:Show()
     if tab then UI:SelectTab(tab) end
 end

@@ -1,5 +1,6 @@
-**Downloads**
+**Download**
 - `EasiiLoot-vADDON.zip`: the addon. Unzip the `EasiiLoot` folder into `World of Warcraft/_retail_/Interface/AddOns/`.
-- `EasiiLoot-Companion-vCOMPANION.zip`: portable Windows app that turns Raidbots Droptimizer links into an import string. Needs the WebView2 Runtime (preinstalled on Windows 10/11). The exe is not code-signed yet, so SmartScreen may warn: *More info* → *Run anyway*.
 
-Both files are built from this tag by GitHub Actions. See the [README](https://github.com/EasiiLoot/EasiiLoot#readme) for commands and details.
+You import Raidbots and QE Live reports directly in game with `/eloot import`, no extra app needed. The optional Windows app for Raidbots links stays at [Companion v1.2.0](https://github.com/EasiiLoot/EasiiLoot/releases/download/v1.0.4/EasiiLoot-Companion-v1.2.0.zip).
+
+The file is built from this tag by GitHub Actions. See the [README](https://github.com/EasiiLoot/EasiiLoot#readme) for commands and details.

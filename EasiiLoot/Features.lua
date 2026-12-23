@@ -87,13 +87,23 @@ local function addTooltipLines(tt, itemId, link)
     if not itemId or isSecret(itemId) then return end
     local ilvl = itemLevelOf(link)
     local e, list = EL:FindUpgrade(itemId, ilvl)
-    if not e then return end
+    local bis, bisInfo = nil, nil
+    if EL.GetBiSTooltip then bis, bisInfo = EL:GetBiSTooltip(itemId, e ~= nil) end
+    if not e then
+        if bis then
+            tt:AddLine(" ")
+            tt:AddLine("|c" .. ns.accentHex .. "EasiiLoot|r  " .. bis, 1, 0.82, 0)
+            if bisInfo then tt:AddLine(bisInfo, 0.6, 0.6, 0.63) end
+        end
+        return
+    end
     local a = ACCENT
     tt:AddLine(" ")
     tt:AddDoubleLine("|c" .. ns.accentHex .. "EasiiLoot|r  " .. L.TT_UPGRADE,
-        string.format("%s  (+%s DPS)", fmtPct(e.item.pct), EL.FormatNumber and EL.FormatNumber(e.item.dps) or math.floor(e.item.dps or 0)),
+        string.format("%s  (+%s %s)", fmtPct(e.item.pct), EL.FormatNumber and EL.FormatNumber(e.item.dps) or math.floor(e.item.dps or 0), EL.MetricLabel(e.inst)),
         1, 1, 1, a[1], a[2], a[3])
     tt:AddLine(sourceText(e), 0.6, 0.6, 0.63)
+    if bis then tt:AddLine(bis, 1, 0.82, 0) end
     local prof = EL:GetActiveProfile()
     local cur = EL.CurrentSpecName and EL.CurrentSpecName()
     if prof and prof.spec and cur and not EL.SpecMatches(prof.spec, cur) then
@@ -259,7 +269,7 @@ RefreshPopup = function()
         if e and i <= n then
             local icon = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(e.itemId)
             r.icon:SetTexture(icon or 134400)
-            r.item:SetText(e.link or ("item " .. e.itemId))
+            r.item:SetText((EL:IsBiS(e.itemId) and (EL.BIS_STAR .. " ") or "") .. (e.link or ("item " .. e.itemId)))
             local who = e.self and ("|cff73d973" .. L.LOOT_SELF_SHORT .. "|r") or ("|cffffffff" .. e.short .. "|r")
             r.info:SetText(who .. "   ·   |c" .. ns.accentHex .. fmtPct(e.pct) .. "|r"
                 .. (e.asked and ("   ·   " .. L.LOOT_ASKED) or ""))
@@ -492,8 +502,11 @@ function EL:BuildWeeklyPlan()
             for id, g in pairs(byEnc) do
                 local n = counts and tonumber(counts[tostring(id)]) or #g.items
                 local ev = n > 0 and sumPct(g.items) / n or 0
-                plan.bosses[#plan.bosses + 1] = { inst = inst, encounterId = id, name = g.name, ev = ev,
-                    best = g.items[1] and g.items[1].pct or 0, n = #g.items }
+                -- 0 = Items ohne bekannten Boss (QE Live): nicht als Boss empfehlen
+                if id ~= 0 then
+                    plan.bosses[#plan.bosses + 1] = { inst = inst, encounterId = id, name = g.name, ev = ev,
+                        best = g.items[1] and g.items[1].pct or 0, n = #g.items }
+                end
             end
         elseif inst.kind == "bonus" and (inst.bestPct or 0) > (plan.bonus and plan.bonus.best or 0) then
             plan.bonus = { inst = inst, best = inst.bestPct, item = inst.items[1] }
@@ -565,16 +578,6 @@ if CreateFrame then
         elseif event == "PLAYER_ENTERING_WORLD" and not warned then
             warned = true
             C_Timer.After(8, function()
-                -- Einmal pro neuer Version kurz sagen, was neu ist (nicht bei Erstinstallation)
-                local v = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("EasiiLoot", "Version")
-                if EL.db and v then
-                    local last = EL.db.ui.lastVersion
-                    EL.db.ui.lastVersion = v
-                    local existing = type(EL.db.profiles) == "table" and next(EL.db.profiles) ~= nil
-                    if (last and last ~= v) or (not last and existing) then
-                        print("|c" .. ns.accentHex .. "EasiiLoot|r: " .. L.WHATS_NEW:format(v))
-                    end
-                end
                 local w = EL.db and EL:GetDataWarnings()
                 if not w then return end
                 local prefix = "|c" .. ns.accentHex .. "EasiiLoot|r: "

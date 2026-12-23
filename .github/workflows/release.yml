@@ -1,7 +1,7 @@
 name: Release
 
-# Push a tag like v0.10.1 to build the addon zip and the Companion exe
-# and publish them as a GitHub release (v0.* tags as pre-release).
+# Push a tag like v1.1.0 to build the addon zip and publish it as a GitHub release
+# (v0.* tags as pre-release). The Companion is not built here, v1.2.0 stays in release v1.0.4.
 # From v1.0.0 on, the addon is also uploaded to CurseForge (see curseforge/README.md).
 on:
   push:
@@ -16,49 +16,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: companion/go.mod
-          cache-dependency-path: companion/go.sum
-
-      - name: Read versions
+      - name: Read version
         id: v
         run: |
           addon=$(sed -n 's/^## Version: *//p' EasiiLoot/EasiiLoot.toc | tr -d '\r')
-          companion=$(jq -r '.RT_VERSION["#1"]["0000"].info["0409"].ProductVersion' companion/winres/winres.json)
           if [ "v$addon" != "${GITHUB_REF_NAME}" ]; then
             echo "::error::Tag ${GITHUB_REF_NAME} does not match addon version $addon in EasiiLoot.toc"; exit 1
           fi
           echo "addon=$addon" >> "$GITHUB_OUTPUT"
-          echo "companion=$companion" >> "$GITHUB_OUTPUT"
-
-      - name: Test Companion against the Python prototype
-        working-directory: companion
-        run: go test .
-
-      - name: Build Companion
-        working-directory: companion
-        run: |
-          go install github.com/tc-hib/go-winres@latest
-          "$(go env GOPATH)/bin/go-winres" make --arch amd64
-          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w" -o ../dist/EasiiLoot-Companion.exe .
 
       - name: Package
         run: |
-          cp companion/dist-README.txt dist/README.txt
-          (cd dist && zip -X "EasiiLoot-Companion-v${{ steps.v.outputs.companion }}.zip" EasiiLoot-Companion.exe README.txt)
+          mkdir -p dist
           zip -r -X "dist/EasiiLoot-v${{ steps.v.outputs.addon }}.zip" EasiiLoot
-          sed -e "s/ADDON/${{ steps.v.outputs.addon }}/" -e "s/COMPANION/${{ steps.v.outputs.companion }}/" .github/release-notes.md > dist/notes.md
+          sed -e "s/ADDON/${{ steps.v.outputs.addon }}/" .github/release-notes.md > dist/notes.md
           (cd dist && sha256sum *.zip >> notes.md.sha && { echo; echo '**SHA-256**'; echo '```'; cat notes.md.sha; echo '```'; } >> notes.md)
 
       - uses: softprops/action-gh-release@v2
         with:
-          name: EasiiLoot v${{ steps.v.outputs.addon }} + Companion v${{ steps.v.outputs.companion }}
+          name: EasiiLoot v${{ steps.v.outputs.addon }}
           body_path: dist/notes.md
           prerelease: ${{ startsWith(github.ref_name, 'v0.') }}
           files: |
             dist/EasiiLoot-v${{ steps.v.outputs.addon }}.zip
-            dist/EasiiLoot-Companion-v${{ steps.v.outputs.companion }}.zip
 
   curseforge:
     needs: release

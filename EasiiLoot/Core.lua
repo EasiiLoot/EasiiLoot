@@ -217,7 +217,6 @@ function EL:GetPlayerKey()
     return name, realm
 end
 
--- Profil des aktuellen Charakters; sonst das zuletzt importierte.
 -- Index itemId -> Upgrade-Einträge des aktiven Profils (Tooltip, Loot-Popup)
 function EL:InvalidateIndex() self.upgradeIndex = nil end
 
@@ -243,9 +242,25 @@ function EL:GetUpgradeIndex()
     return idx
 end
 
+-- Upgrade-Einträge eines Items, bestes zuerst. Set-Marken stehen im Sim nicht selbst,
+-- sondern als die Setteile, die man für sie bekommt.
+function EL:GetUpgradeList(itemId)
+    local idx = itemId and self:GetUpgradeIndex()
+    if not idx then return nil end
+    if idx[itemId] then return idx[itemId] end
+    local pieces = EL.TOKENS and EL.TOKENS[itemId]
+    if not pieces then return nil end
+    local list = {}
+    for _, piece in ipairs(pieces) do
+        for _, e in ipairs(idx[piece] or {}) do list[#list + 1] = e end
+    end
+    table.sort(list, function(a, b) return a.item.pct > b.item.pct end)
+    return list[1] and list or nil
+end
+
 -- Bester Eintrag für ein Item; bevorzugt gleiches Itemlevel
 function EL:FindUpgrade(itemId, ilvl)
-    local list = itemId and self:GetUpgradeIndex()[itemId]
+    local list = self:GetUpgradeList(itemId)
     if not list then return nil end
     if ilvl then
         for _, e in ipairs(list) do
@@ -355,6 +370,8 @@ function EL:SetActiveProfile(key)
     if self.UI and self.UI.Refresh and self.UI.frame then self.UI:Refresh() end
 end
 
+-- Bewusst gewähltes Profil, sonst das des eingeloggten Charakters. Ohne eigene Daten nil:
+-- Werte anderer Charaktere erscheinen nur, wenn man sie im Menü auswählt.
 function EL:GetActiveProfile()
     local db = self.db
     if not db then return nil end
@@ -375,12 +392,7 @@ function EL:GetActiveProfile()
             end
         end
     end
-    if best then return best, bestKey end
-    if db.lastImported and db.profiles[db.lastImported] then
-        return db.profiles[db.lastImported], db.lastImported
-    end
-    local key, profile = next(db.profiles)
-    return profile, key
+    return best, bestKey
 end
 
 ------------------------------------------------------------------------
@@ -469,8 +481,18 @@ function EL:DecodeImportString(text)
         body = text:sub(#EL.PREFIX + 1)
     elseif text:match("^RBDT%d+:") then
         return nil, L.ERR_VERSION:format(text:match("^(RBDT%d+):"))
+    elseif EL.IsQELive(text) then
+        local ok, report = DeserializeJSON(EL.UnwrapQELive(text))
+        if not ok or type(report) ~= "table" then return nil, L.QE_BROKEN end
+        return self:ConvertQELive(report)
     elseif text:sub(1, 1) == "{" then
         body = nil -- rohes JSON (Debug)
+    elseif EL.IsRaidbotsCSV(text) then
+        return self:DecodeRaidbotsCSV(text)
+    elseif EL.MatchReportLink(text) then
+        return nil, L.ERR_LINK
+    elseif EL.MatchQELink(text) then
+        return nil, L.QE_LINK_ONLY
     else
         return nil, L.ERR_PREFIX:format(EL.PREFIX)
     end
@@ -490,6 +512,7 @@ function EL:DecodeImportString(text)
     if not ok or type(data) ~= "table" then
         return nil, L.ERR_JSON:format(tostring(data))
     end
+    if data.simbot or data.sim then return nil, L.ERR_DATA_JSON end
     if tonumber(data.v) ~= 1 then
         return nil, L.ERR_PAYLOAD_VERSION:format(tostring(data.v))
     end
@@ -544,6 +567,7 @@ function EL:Import(text)
                 reportId = r.reportId or r.id,
                 baseDps = baseDps,
                 metric = r.metric,
+                content = r.content,
                 simmedAt = tonumber(r.simmedAt),
                 itemCount = tonumber(r.itemCount),
                 encounterItemCounts = type(r.encounterItemCounts) == "table" and r.encounterItemCounts or nil,
@@ -551,7 +575,9 @@ function EL:Import(text)
             }
             if kind == "bonus" then inst.source = normalizeSource(r.source, diff) end
             self:FinalizeInstance(inst, baseDps)
-            profile.instances[kind .. ":" .. instanceId .. ":" .. diff] = inst
+            local instKey = kind .. ":" .. instanceId .. ":" .. diff
+            if EL.KeepOldQE(profile.instances[instKey], inst) then inst = profile.instances[instKey] end
+            profile.instances[instKey] = inst
             nInst = nInst + 1
             nItems = nItems + #inst.items
         end
@@ -569,7 +595,9 @@ function EL:Import(text)
     self.db.selected = nil
     self:InvalidateIndex()
     if self.ShareWithGroup then self:ShareWithGroup(2) end
-    return true, L.IMPORT_OK:format(nInst, nItems, name)
+    local msg = L.IMPORT_OK:format(nInst, nItems, name)
+    if (tonumber(data.skipped) or 0) > 0 then msg = msg .. " " .. L.CSV_SKIPPED:format(data.skipped) end
+    return true, msg
 end
 
 function EL:WipeAll()
@@ -591,6 +619,11 @@ function EL:GetInstanceName(inst)
         if ok and name then return name end
     end
     return L.INSTANCE_N:format(tostring(inst.instanceId))
+end
+
+-- Einheit der Werte: Raidbots liefert DPS, QE Live (Heiler) HPS
+function EL.MetricLabel(inst)
+    return inst and inst.metric == "hps" and "HPS" or "DPS"
 end
 
 -- Instanzen eines Typs ("raid" | "dungeon"), sortiert nach bestem Upgrade (%)
@@ -657,6 +690,8 @@ if CreateFrame then
             EL:ShowUI("dungeon")
         elseif msg == "import" then
             EL:ShowUI("import")
+        elseif msg == "bis" then
+            EL:ShowUI("bis")
         elseif msg == "plan" then
             EL:ShowUI("plan")
         elseif msg == "tooltip" or msg == "loot" then
@@ -664,6 +699,10 @@ if CreateFrame then
             EL.db.ui[field] = EL.db.ui[field] == false
             local name = msg == "tooltip" and L.OPT_TOOLTIP or L.OPT_LOOT
             print(EL:Tag() .. (EL.db.ui[field] and L.TOGGLE_ON or L.TOGGLE_OFF):format(name))
+        elseif msg == "lfg" then
+            EL.db.ui.lfg = EL.db.ui.lfg == false
+            EL:RefreshLFG()
+            print(EL:Tag() .. (EL.db.ui.lfg and L.TOGGLE_ON or L.TOGGLE_OFF):format(L.OPT_LFG))
         elseif msg == "settings" or msg == "config" then
             EL:ShowUI("settings")
         elseif msg == "group" then
@@ -684,10 +723,18 @@ if CreateFrame then
                 EL.TestLootPopup(link, id, n == 1 and UnitName("player") or ("Testspieler" .. n))
                 if n >= 3 then break end
             end
+        elseif msg == "roll" then
+            EL.db.ui.rolls = EL.db.ui.rolls == false
+            EL:RefreshRolls()
+            print(EL:Tag() .. (EL.db.ui.rolls and L.TOGGLE_ON or L.TOGGLE_OFF):format(L.OPT_ROLLS))
+        elseif msg == "testroll" then
+            EL:ToggleRollTest()
         elseif msg == "bonus" then
             EL:ToggleBonusTab()
         elseif msg == "minimap" then
             EL:ToggleMinimapButton()
+        elseif msg == "news" then
+            EL:ShowNews()
         elseif msg == "discord" then
             EL:ShowDiscord()
         elseif msg == "de" or msg == "en" then
