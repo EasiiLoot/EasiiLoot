@@ -75,6 +75,7 @@ jobs:
           talents=$(python3 -c "import json, os; print(json.load(open('tools/bis/run.json'))[os.environ['SPEC']])")
           python3 -u tools/bis/simbis.py --simc simc --profile "simc/profiles/MID2/MID2_$SPEC.simc" \
             --spec "$SPEC" --view "$VIEW" --talents-mplus "$talents" --out "results/$SPEC-$VIEW.json"
+          python3 -c "import json, sys; print('RESULT', json.dumps(json.load(open(sys.argv[1]))))" "results/$SPEC-$VIEW.json"
       - uses: actions/upload-artifact@v4
         with:
           name: result-${{ matrix.spec }}-${{ matrix.view }}
