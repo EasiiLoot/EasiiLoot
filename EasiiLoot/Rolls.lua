@@ -1,5 +1,8 @@
--- EasiiLoot: Sim-Upgrade im Würfelfenster (Bedarf/Gier/Verzichten), Prototyp für 1.1
--- Es wird nur angezeigt: kein automatisches Würfeln, keine Felder auf Blizzards Frames.
+-- EasiiLoot: Sim-Upgrade im Würfelfenster (Bedarf/Gier/Verzichten) und im Bonuswurf-Fenster,
+-- Prototyp für 1.1
+-- Es wird nur angezeigt: kein automatisches Würfeln, keine Felder und keine Script-Hooks auf
+-- Blizzards Frames. Ein HookScript ließe Blizzards Fensterlogik unter unserem Taint weiterlaufen,
+-- dann könnte der Klick auf den Bonuswurf blockiert werden (AcceptSpellConfirmationPrompt).
 local ADDON_NAME, ns = ...
 local EL = ns.EL
 local L = ns.L
@@ -142,6 +145,68 @@ local function upgradeForRoll(rollID)
 end
 
 ------------------------------------------------------------------------
+-- Wert für einen Bonuswurf
+------------------------------------------------------------------------
+
+local function matchesPlace(inst, instanceId, encounterId)
+    if inst.instanceId ~= instanceId then return false end
+    if inst.kind == "dungeon" or inst.source == "dungeon" then return true end
+    -- Boss muss im Sim vorkommen, sonst wäre "kein Upgrade" geraten
+    if not encounterId then return false end
+    local counts = inst.encounterItemCounts
+    if counts and counts[tostring(encounterId)] then return true end
+    for _, it in ipairs(inst.items or {}) do
+        if it.encounterId == encounterId then return true end
+    end
+    return false
+end
+
+-- Rückgabe: best, avg|nil, approx oder nil ohne passenden Sim. best = 0: kein Upgrade.
+-- avg ist der Schnitt über alle Items, die der Wurf bringen kann.
+function EL:GetBonusUpgrade(instanceId, encounterId, difficultyID, keyLevel)
+    local profile = self:GetActiveProfile()
+    if not profile or not instanceId or instanceId == 0 then return nil end
+    local want = RAID_DIFF[difficultyID]
+    local found, foundRank, foundApprox
+    for _, inst in pairs(profile.instances or {}) do
+        if matchesPlace(inst, instanceId, encounterId) then
+            local diff = tostring(inst.difficulty or ""):lower()
+            local sameDiff
+            if inst.kind == "dungeon" or inst.source == "dungeon" then
+                local simKey = tonumber(diff:match("(%d+)"))
+                sameDiff = not (simKey and keyLevel and keyLevel < simKey)
+            else
+                sameDiff = want ~= nil and diff:find(want, 1, true) ~= nil
+            end
+            -- Der Bonuswurf bringt Vault-Stufe: Bonuswurf-Sim vor Vault-Sim vor Drop-Sim
+            local isBonus = inst.kind == "bonus"
+            local rank = (isBonus and 4 or 0) + (sameDiff and 2 or 0) + (diff:find("vault", 1, true) and 1 or 0)
+            if not foundRank or rank > foundRank
+                or (rank == foundRank and (inst.bestPct or 0) > (found.bestPct or 0)) then
+                found, foundRank, foundApprox = inst, rank, not (isBonus and sameDiff)
+            end
+        end
+    end
+    if not found then return nil end
+    local isDungeon = found.kind == "dungeon" or found.source == "dungeon"
+    local best, sum = 0, 0
+    for _, it in ipairs(found.items or {}) do
+        if (isDungeon or it.encounterId == encounterId) and not self:IsCovered(it) then
+            best = math.max(best, it.pct or 0)
+            sum = sum + (it.pct or 0)
+        end
+    end
+    local n
+    if isDungeon then n = found.itemCount
+    else n = found.encounterItemCounts and tonumber(found.encounterItemCounts[tostring(encounterId)]) end
+    -- Der Wurf folgt der Beutespezialisierung; der Sim gilt für die gespielte Spec
+    local lootSpec = GetLootSpecialization and GetLootSpecialization() or 0
+    if lootSpec ~= 0 and GetSpecialization and GetSpecializationInfo
+        and lootSpec ~= GetSpecializationInfo(GetSpecialization() or 0) then foundApprox = true end
+    return best, n and n > 0 and sum / n or nil, foundApprox or otherSpec(profile)
+end
+
+------------------------------------------------------------------------
 -- Anzeige
 ------------------------------------------------------------------------
 
@@ -180,6 +245,67 @@ local function placeOutside(fs, frame)
     fs:SetPoint("RIGHT", frame, "LEFT", -6, 0)
 end
 
+-- Bonuswurf: über dem Fenster, innen ist neben Name, Kosten und Zeitbalken kein Platz.
+-- Die Anzeige hängt am PromptFrame und verschwindet deshalb, sobald der Wurf läuft.
+local bonusText
+
+local function createBonusText(parent, anchor)
+    local holder = CreateFrame("Frame", nil, parent)
+    holder:SetSize(1, 1)
+    holder:SetPoint("BOTTOM", anchor, "TOP", 0, 3)
+    local fs = holder:CreateFontString(nil, "OVERLAY")
+    fs:SetFont(FONT, 13, "OUTLINE")
+    fs:SetWordWrap(false)
+    fs:SetPoint("BOTTOM")
+    return fs
+end
+
+local function paintBonus(fs, best, avg, approx)
+    if not best then
+        fs:Hide()
+        return
+    end
+    if best <= 0 then
+        fs:SetText(L.NO_UPGRADE)
+        fs:SetTextColor(0.65, 0.65, 0.68)
+    else
+        local mark = approx and "~" or ""
+        local text = L.ROLL_MAX:format(mark .. EL.FormatPct(best))
+        if avg then text = text .. "  ·  " .. L.ROLL_AVG:format(mark .. EL.FormatPct(avg)) end
+        fs:SetText(text)
+        if approx then fs:SetTextColor(0.95, 0.8, 0.3) else fs:SetTextColor(0.35, 0.9, 0.45) end
+    end
+    fs:Show()
+end
+
+local function bonusForPrompt(frame)
+    local inst, enc, diff = frame.instanceID, frame.encounterID, frame.difficultyID
+    if isSecret(inst) or isSecret(enc) or isSecret(diff) then return nil end
+    if not diff or diff == 0 then diff = currentPlace().difficultyID end
+    local keyLevel
+    if diff == 8 and C_ChallengeMode and C_ChallengeMode.GetChallengeCompletionInfo then
+        local info = C_ChallengeMode.GetChallengeCompletionInfo()
+        keyLevel = type(info) == "table" and not isSecret(info.level) and info.level or nil
+        if keyLevel == 0 then keyLevel = nil end
+    end
+    return EL:GetBonusUpgrade(inst, enc, diff, keyLevel)
+end
+
+local function updateBonus()
+    local frame = BonusRollFrame
+    if not (frame and frame.PromptFrame and frame:IsShown()) then return end
+    local best, avg, approx
+    if EL.db and EL.db.ui.rolls ~= false then
+        local ok, a, b, c = pcall(bonusForPrompt, frame)
+        if ok then best, avg, approx = a, b, c end
+    end
+    if not bonusText then
+        if not best then return end
+        bonusText = createBonusText(frame.PromptFrame, frame)
+    end
+    paintBonus(bonusText, best, avg, approx)
+end
+
 local retries, retryPending = 0, false
 
 local function updateFrame(frame, rollID, place)
@@ -194,6 +320,7 @@ local function updateFrame(frame, rollID, place)
 end
 
 function EL:RefreshRolls()
+    updateBonus()
     local loading = false
     for i = 1, NUM_BLIZZARD_FRAMES do
         local f = _G["GroupLootFrame" .. i]
@@ -229,7 +356,7 @@ local testFrames
 local function createTestFrame(i)
     local f = CreateFrame("Frame", nil, UIParent)
     f:SetSize(277, 67)
-    f:SetPoint("CENTER", 0, 160 - (i - 1) * 80)
+    f:SetPoint("CENTER", 0, 180 - (i - 1) * 80 - (i == 5 and 20 or 0))
     f:SetFrameStrata("DIALOG")
     local bg = f:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
@@ -264,15 +391,30 @@ function EL:ToggleRollTest()
     for id, list in pairs(self:GetUpgradeIndex()) do best[#best + 1] = { id = id, pct = list[1].item.pct } end
     if #best == 0 then print(self:Tag() .. L.ROLL_TEST_EMPTY) return end
     table.sort(best, function(a, b) return a.pct > b.pct end)
-    testFrames = testFrames or { createTestFrame(1), createTestFrame(2), createTestFrame(3), createTestFrame(4) }
+    if not testFrames then
+        testFrames = { createTestFrame(1), createTestFrame(2), createTestFrame(3), createTestFrame(4), createTestFrame(5) }
+    end
     local states = { { "up", false }, { "up", true }, { "owned" }, { "none" } }
-    for i, f in ipairs(testFrames) do
+    for i = 1, 4 do
+        local f = testFrames[i]
         local b = best[math.min(i, #best)]
         f.icon:SetTexture(C_Item.GetItemIconByID(b.id) or 134400)
         f.name:SetText(C_Item.GetItemNameByID(b.id) or ("Item " .. b.id))
         paint(f, placeBlizzard, states[i][1], b.pct, states[i][2])
         f:Show()
     end
+    -- Fünftes Fenster: Bonuswurf mit dem besten Bonuswurf-Ziel aus dem Import
+    local f, target = testFrames[5], nil
+    for _, inst in pairs(self:GetActiveProfile().instances) do
+        if inst.kind == "bonus" and inst.items[1] and (not target or inst.bestPct > target.bestPct) then target = inst end
+    end
+    f.icon:SetAtlas("BonusLoot-Chest")
+    f.name:SetText(L.NAV_BONUS)
+    f.bonus = f.bonus or createBonusText(f, f)
+    local best2, avg2
+    if target then best2, avg2 = self:GetBonusUpgrade(target.instanceId, target.items[1].encounterId) end
+    paintBonus(f.bonus, best2, avg2, false)
+    f:SetShown(best2 ~= nil)
 end
 
 ------------------------------------------------------------------------
@@ -286,10 +428,9 @@ ev:RegisterEvent("START_LOOT_ROLL")
 ev:RegisterEvent("CANCEL_LOOT_ROLL")
 ev:SetScript("OnEvent", function(_, event, rollID)
     if event == "PLAYER_LOGIN" then
-        -- Bei mehr als vier Würfen rücken wartende erst später in ein Fenster nach
-        for i = 1, NUM_BLIZZARD_FRAMES do
-            local f = _G["GroupLootFrame" .. i]
-            if f then f:HookScript("OnShow", refreshSoon) end
+        -- Läuft bei jedem neuen Fenster: Bonuswurf, nachrückende Würfe (mehr als vier) und nach /reload
+        if hooksecurefunc and type(GroupLootContainer_AddFrame) == "function" then
+            hooksecurefunc("GroupLootContainer_AddFrame", refreshSoon)
         end
     elseif event == "CANCEL_LOOT_ROLL" then
         if rollID and not isSecret(rollID) then places[rollID] = nil end

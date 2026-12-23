@@ -7,17 +7,20 @@ local function fontString()
     return fs
 end
 function CreateFrame()
-    local f = { ev = {}, shown = false, hooks = {} }
+    local f = { ev = {}, shown = false }
     function f:RegisterEvent(e) f.ev[e] = true end
     function f:UnregisterEvent() end
     function f:SetScript(_, fn) f.fn = fn end
-    function f:HookScript(_, fn) f.hooks[#f.hooks + 1] = fn end
+    function f:HookScript() error("script hooks would taint Blizzard's loot frames") end
+    function f:SetSize() end function f:SetPoint() end
     function f:IsShown() return f.shown end
     function f:CreateFontString() f.fs = fontString() return f.fs end
     frames[#frames + 1] = f
     return f
 end
 function issecretvalue(v) return v ~= nil and secrets[v] == true end
+function GroupLootContainer_AddFrame() end
+function hooksecurefunc(name, fn) local o = _G[name] _G[name] = function(...) o(...) fn(...) end end
 C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
 local function tick() local t = timers timers = {} for _, fn in ipairs(t) do fn() end end
 StaticPopupDialogs, SlashCmdList = {}, {}
@@ -100,10 +103,10 @@ place = { 0, 1 } ilvls[A] = 318 tick()
 assert(blizz[1].fs.text == "+2.00 %", "place at roll start counts")
 place = { 15, 2700 }
 rolls[12] = { link = B, need = true }
-blizz[1].rollID = 12 blizz[1].hooks[1]() tick()
+blizz[1].rollID = 12 GroupLootContainer_AddFrame() tick()
 assert(blizz[1].fs.text == "no upgrade")
 rolls[13] = { link = B, need = false }
-blizz[1].rollID = 13 blizz[1].hooks[1]() tick()
+blizz[1].rollID = 13 GroupLootContainer_AddFrame() tick()
 assert(blizz[1].fs.shown == false, "reused window must not keep the old value")
 blizz[1].rollID = 11 EL:RefreshRolls() assert(blizz[1].fs.shown)
 secrets[A] = true EL:RefreshRolls() assert(not blizz[1].fs.shown) secrets = {}
@@ -118,4 +121,47 @@ blizz[1].shown = false
 EllesmereUILootRolls = { GetChildren = function() return row, sample end }
 EL:RefreshRolls()
 assert(row.fs.shown and row.fs.text == "+2.00 %" and not sample.fs)
+
+-- Bonus rolls
+local P = EasiiLootDB.profiles["Tester-Realm"]
+local function enc(i, e) i.encounterId = e return i end
+local function bonus(id, diff, src, items, n, counts)
+    local b = inst("bonus", id, diff, items) b.source, b.itemCount, b.encounterItemCounts = src, n, counts
+    return b
+end
+P.instances = {
+    bm = bonus(1320, "raid-vault-mythic", "raid", { enc(it(31, 6, 344), 2883), enc(it(32, 2, 344), 2883), enc(it(33, 9, 334), 2874) }, 9, { ["2883"] = 4, ["2874"] = 3, ["2871"] = 2 }),
+    bh = bonus(1320, "raid-vault-heroic", "raid", { enc(it(31, 3, 318), 2883) }, 9, { ["2883"] = 4 }),
+    bd = bonus(1304, "dungeon-mythic-weekly10", "dungeon", { it(41, 5, 318) }, 10),
+    r = inst("raid", 1317, "raid-heroic", { enc(it(51, 2, 305), 2849) }),
+}
+for _, i in pairs(P.instances) do EL:FinalizeInstance(i, 100) end
+EL:InvalidateIndex()
+local function bcheck(b, a, x, ...)
+    local gb, ga, gx = EL:GetBonusUpgrade(...)
+    assert(gb == b and ga == a and (gx or false) == x, ("got %s %s %s"):format(tostring(gb), tostring(ga), tostring(gx)))
+end
+bcheck(6, 2, false, 1320, 2883, 16)
+bcheck(3, 0.75, false, 1320, 2883, 15)
+bcheck(6, 2, true, 1320, 2883, 14)                    -- difficulty not simmed
+bcheck(0, 0, false, 1320, 2871, 16)                   -- simmed, nothing useful
+bcheck(nil, nil, false, 1320, 9999, 16)               -- boss not simmed
+bcheck(5, 0.5, false, 1304, 0, 8, 12)
+bcheck(5, 0.5, true, 1304, 0, 8, 7)                   -- lower key than simmed
+bcheck(2, nil, true, 1317, 2849, 15)                  -- only a normal raid sim
+bcheck(nil, nil, false, 0, 0, 0)                      -- delve, no journal entry
+owned = { [31] = 344 } bcheck(2, 0.5, false, 1320, 2883, 16) owned = {}
+function GetLootSpecialization() return 65 end bcheck(6, 2, true, 1320, 2883, 16)
+function GetLootSpecialization() return 64 end bcheck(6, 2, false, 1320, 2883, 16)
+
+BonusRollFrame = CreateFrame()
+BonusRollFrame.PromptFrame = CreateFrame()
+BonusRollFrame.shown, BonusRollFrame.instanceID, BonusRollFrame.encounterID, BonusRollFrame.difficultyID = true, 1320, 2883, 16
+GroupLootContainer_AddFrame() tick()
+local text = frames[#frames].fs
+assert(text.shown and text.text == "max +6.00 %  ·  avg +2.00 %", text.text)
+BonusRollFrame.encounterID = 9999 GroupLootContainer_AddFrame() tick()
+assert(not text.shown, "next boss must not keep the old value")
+BonusRollFrame.encounterID = 2883 GroupLootContainer_AddFrame() tick() assert(text.shown)
+EL.db.ui.rolls = false EL:RefreshRolls() assert(not text.shown)
 print("ok")
