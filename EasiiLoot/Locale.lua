@@ -129,6 +129,8 @@ Locales.de = {
     PASTE_HINT = "Füge oben einen Import-String ein.",
     INFO_LINE = "Stand %s     %d Raids     %d Dungeons",
     NOT_CURRENT_CHAR = "Nicht der eingeloggte Charakter",
+    NO_CHAR_DATA = "Für %s gibt es noch keine Daten.",
+    OTHER_CHARS_HINT = "Andere Charaktere: links unten auf \"Charakter / Spec\" klicken.",
 
     -- Listen
     COL_DUNGEON = "Dungeon",
@@ -298,6 +300,8 @@ Locales.en = {
     PASTE_HINT = "Paste an import string above.",
     INFO_LINE = "As of %s     %d raids     %d dungeons",
     NOT_CURRENT_CHAR = "Not the logged-in character",
+    NO_CHAR_DATA = "No data for %s yet.",
+    OTHER_CHARS_HINT = "Other characters: click \"Character / Spec\" in the bottom left.",
 
     COL_DUNGEON = "Dungeon",
     COL_RAID = "Raid",

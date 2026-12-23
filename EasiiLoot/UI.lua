@@ -713,8 +713,9 @@ local function CreateImportPanel(parent)
     function p:Refresh()
         local profile = EL:GetActiveProfile()
         if not profile then
-            info1:SetText(L.NOTHING_IMPORTED)
-            info2:SetText(L.PASTE_HINT)
+            local others = #EL:GetProfiles() > 0
+            info1:SetText(others and L.NO_CHAR_DATA:format((EL:GetPlayerKey())) or L.NOTHING_IMPORTED)
+            info2:SetText(others and L.OTHER_CHARS_HINT or L.PASTE_HINT)
             return
         end
         local nR, nD = 0, 0
@@ -1831,6 +1832,11 @@ function UI:ShowProfileMenu(owner)
     if MenuUtil and MenuUtil.CreateContextMenu then
         MenuUtil.CreateContextMenu(owner, function(_, root)
             root:CreateTitle(L.PROFILES)
+            -- Ohne eigene Daten: Eintrag, um von einem anderen Charakter wieder zurückzuwechseln
+            if not profiles[1].own then
+                root:CreateRadio(EL:GetPlayerKey() .. "  |cff8a8a90" .. L.NO_DATA .. "|r",
+                    function() return activeKey == nil end, function() EL:SetActiveProfile(nil) end)
+            end
             for _, e in ipairs(profiles) do
                 local label = EL:GetSpecIconMarkup(e.profile, 16) .. EL:GetProfileLabel(e.profile) .. "  |cff8a8a90" .. (e.profile.realm or "") .. "|r"
                 root:CreateRadio(label, function() return e.key == activeKey end,
@@ -1879,7 +1885,8 @@ function UI:UpdateChrome()
         f.profIcon:Hide()
         f.profDate:SetText("")
         f.profWarn:SetText("")
-        f.profArrow:SetText("")
+        local n = #EL:GetProfiles()
+        f.profArrow:SetText(n > 0 and ("(" .. n .. ")  v") or "")
     end
     local idx = 0
     for _, b in ipairs(f.navButtons) do

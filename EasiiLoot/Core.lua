@@ -217,7 +217,6 @@ function EL:GetPlayerKey()
     return name, realm
 end
 
--- Profil des aktuellen Charakters; sonst das zuletzt importierte.
 -- Index itemId -> Upgrade-Einträge des aktiven Profils (Tooltip, Loot-Popup)
 function EL:InvalidateIndex() self.upgradeIndex = nil end
 
@@ -355,6 +354,8 @@ function EL:SetActiveProfile(key)
     if self.UI and self.UI.Refresh and self.UI.frame then self.UI:Refresh() end
 end
 
+-- Bewusst gewähltes Profil, sonst das des eingeloggten Charakters. Ohne eigene Daten nil:
+-- Werte anderer Charaktere erscheinen nur, wenn man sie im Menü auswählt.
 function EL:GetActiveProfile()
     local db = self.db
     if not db then return nil end
@@ -375,12 +376,7 @@ function EL:GetActiveProfile()
             end
         end
     end
-    if best then return best, bestKey end
-    if db.lastImported and db.profiles[db.lastImported] then
-        return db.profiles[db.lastImported], db.lastImported
-    end
-    local key, profile = next(db.profiles)
-    return profile, key
+    return best, bestKey
 end
 
 ------------------------------------------------------------------------
