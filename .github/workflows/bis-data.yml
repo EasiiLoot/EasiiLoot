@@ -1,0 +1,105 @@
+name: BiS data
+
+# Simulates the BiS lists with SimulationCraft and keeps EasiiLoot/BiSData.lua as an artifact.
+# It does not commit, release or upload anything to CurseForge.
+# Starts when tools/bis/run.json changes: the specs to simulate and their dungeon talents.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths: ["tools/bis/run.json"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bis-data-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SIMC_BRANCH: midnight
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      specs: ${{ steps.plan.outputs.specs }}
+      commit: ${{ steps.plan.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        run: |
+          echo "specs=$(python3 -c "import json; print(json.dumps(list(json.load(open('tools/bis/run.json')))))")" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git ls-remote https://github.com/simulationcraft/simc refs/heads/$SIMC_BRANCH | cut -f1)" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: simc
+          key: simc-${{ steps.plan.outputs.commit }}
+      - name: Build SimulationCraft
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          git clone -q --depth 1 -b "$SIMC_BRANCH" https://github.com/simulationcraft/simc src
+          make -C src/engine -j"$(nproc)" optimized SC_NO_NETWORKING=1 > build.log 2>&1 || { tail -50 build.log; exit 1; }
+          mkdir -p simc/engine/dbc/generated simc/profiles
+          cp src/engine/simc simc/engine/
+          cp src/engine/dbc/generated/item_data.inc simc/engine/dbc/generated/
+          cp -r src/profiles/MID2 simc/profiles/
+      - run: python3 tools/bis/test_bis_tools.py
+        env:
+          SIMC: ${{ github.workspace }}/simc
+
+  simulate:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        spec: ${{ fromJSON(needs.prepare.outputs.specs) }}
+        view: [overall, mythicplus, raid]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: simc
+          key: simc-${{ needs.prepare.outputs.commit }}
+          fail-on-cache-miss: true
+      - name: Simulate
+        env:
+          SPEC: ${{ matrix.spec }}
+          VIEW: ${{ matrix.view }}
+        run: |
+          mkdir results
+          talents=$(python3 -c "import json, os; print(json.load(open('tools/bis/run.json'))[os.environ['SPEC']])")
+          python3 -u tools/bis/simbis.py --simc simc --profile "simc/profiles/MID2/MID2_$SPEC.simc" \
+            --spec "$SPEC" --view "$VIEW" --talents-mplus "$talents" --out "results/$SPEC-$VIEW.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: result-${{ matrix.spec }}-${{ matrix.view }}
+          path: results
+          retention-days: 30
+
+  database:
+    needs: [prepare, simulate]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: simc
+          key: simc-${{ needs.prepare.outputs.commit }}
+          fail-on-cache-miss: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: result-*
+          path: results
+          merge-multiple: true
+      - run: python3 tools/bis/build_db.py --simc simc --results results --out BiSData.lua
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BiSData
+          path: BiSData.lua
+          retention-days: 30

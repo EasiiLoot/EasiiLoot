@@ -10,7 +10,7 @@
 
 ## Simulated lists
 
-- Starting point is SimulationCraft's own profile of the spec: talents, enchants, gems and consumables stay as they are.
+- Starting point is SimulationCraft's own profile of the spec: talents, enchants, gems and consumables stay as they are. The M+ simulation uses a Mythic+ talent build from a public guide.
 - Raid list: one target for five minutes (`Patchwerk`). M+ list: `DungeonSlice`. Overall list: mean of both.
 - Items count fully upgraded: 334, neck, trinkets and weapons 341, The Coiled Altar and Ula'tek 344, crafted 331 or 337.
 - Head, shoulders, chest, hands and legs are always the class set. The tool compares which item to convert at the Catalyst, since the set piece keeps its stats.
@@ -30,6 +30,8 @@ python3 tools/bis/simbis.py --simc <checkout with built engine/simc> --spec Hunt
     --profile <checkout>/profiles/MID2/MID2_Hunter_Beast_Mastery.simc --view raid --out results/bm-raid.json
 python3 tools/bis/build_db.py --simc <checkout> --results results --out EasiiLoot/BiSData.lua
 ```
+
+The workflow `BiS data` does the same on GitHub whenever `tools/bis/run.json` changes. That file names the specs to simulate and their Mythic+ talents. The result is an artifact, nothing is committed or released.
 
 SimulationCraft (GPL-3) is only run as a program. No code, profile or action list of it is part of this repository or the addon.
 
