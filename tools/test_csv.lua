@@ -35,7 +35,7 @@ function EJ_SetLootFilter(a, b) filter = { a, b } end
 function EJ_GetEncounterInfo(id) return "Boss" .. id end
 
 local ns = {}
-for _, f in ipairs({ "Locale", "Core", "RaidbotsCSV" }) do
+for _, f in ipairs({ "Locale", "Core", "RaidbotsCSV", "QELive" }) do
     assert(loadfile("EasiiLoot/" .. f .. ".lua"))("EasiiLoot", ns)
 end
 local EL = ns.EL

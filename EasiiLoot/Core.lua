@@ -469,12 +469,18 @@ function EL:DecodeImportString(text)
         body = text:sub(#EL.PREFIX + 1)
     elseif text:match("^RBDT%d+:") then
         return nil, L.ERR_VERSION:format(text:match("^(RBDT%d+):"))
+    elseif EL.IsQELive(text) then
+        local ok, report = DeserializeJSON(EL.UnwrapQELive(text))
+        if not ok or type(report) ~= "table" then return nil, L.QE_BROKEN end
+        return self:ConvertQELive(report)
     elseif text:sub(1, 1) == "{" then
         body = nil -- rohes JSON (Debug)
     elseif EL.IsRaidbotsCSV(text) then
         return self:DecodeRaidbotsCSV(text)
     elseif EL.MatchReportLink(text) then
         return nil, L.ERR_LINK
+    elseif EL.MatchQELink(text) then
+        return nil, L.QE_LINK_ONLY
     else
         return nil, L.ERR_PREFIX:format(EL.PREFIX)
     end
@@ -549,6 +555,7 @@ function EL:Import(text)
                 reportId = r.reportId or r.id,
                 baseDps = baseDps,
                 metric = r.metric,
+                content = r.content,
                 simmedAt = tonumber(r.simmedAt),
                 itemCount = tonumber(r.itemCount),
                 encounterItemCounts = type(r.encounterItemCounts) == "table" and r.encounterItemCounts or nil,
@@ -556,7 +563,9 @@ function EL:Import(text)
             }
             if kind == "bonus" then inst.source = normalizeSource(r.source, diff) end
             self:FinalizeInstance(inst, baseDps)
-            profile.instances[kind .. ":" .. instanceId .. ":" .. diff] = inst
+            local instKey = kind .. ":" .. instanceId .. ":" .. diff
+            if EL.KeepOldQE(profile.instances[instKey], inst) then inst = profile.instances[instKey] end
+            profile.instances[instKey] = inst
             nInst = nInst + 1
             nItems = nItems + #inst.items
         end

@@ -590,13 +590,20 @@ local function CreateImportPanel(parent)
         pvHint:SetShown(not on)
     end
 
-    local function showLink(reportId)
+    local function matchLink(text)
+        local id = EL.MatchReportLink(text)
+        if id then return EL.CSVLink(id), L.LINK_DETECTED end
+        id = EL.MatchQELink(text)
+        if id then return EL.QELink(id), L.QE_LINK_DETECTED end
+    end
+
+    local function showLink(url, title)
         p.pending = nil
-        linkURL = EL.CSVLink(reportId)
+        linkURL = url
         linkField.edit:SetText(linkURL)
         linkHelp:SetText(L.LINK_HOWTO)
         pvTitle:SetTextColor(T.good[1], T.good[2], T.good[3])
-        pvTitle:SetText(L.LINK_DETECTED)
+        pvTitle:SetText(title)
         setLinkMode(true)
         preview:Show()
         placeholder:Hide()
@@ -620,12 +627,13 @@ local function CreateImportPanel(parent)
             end
             local who = type(data.character) == "table" and data.character.name or (UnitName and UnitName("player")) or "?"
             pvTitle:SetTextColor(T.good[1], T.good[2], T.good[3])
-            pvTitle:SetText(data.fromCSV and L.CSV_DETECTED or L.STR_DETECTED)
+            pvTitle:SetText(data.fromCSV and L.CSV_DETECTED or data.fromQE and L.QE_DETECTED or L.STR_DETECTED)
             pvDetails:SetText(L.STR_DETAILS:format(who, nR, nD, kb))
-            pvHint:SetText(data.fromCSV and L.CSV_FOR_SPEC:format(data.character.spec or who) or L.STR_READY)
+            pvHint:SetText(data.fromCSV and L.CSV_FOR_SPEC:format(data.character.spec or who)
+                or data.fromQE and (data.reports[1].content == "Dungeon" and L.QE_CONTENT_DUNGEON or L.QE_CONTENT_RAID) or L.STR_READY)
         else
             pvTitle:SetTextColor(T.accent[1], T.accent[2], T.accent[3])
-            pvTitle:SetText(state == "loading" and L.CSV_DETECTED or L.STR_INVALID)
+            pvTitle:SetText(state == "loading" and (EL.IsQELive(text) and L.QE_DETECTED or L.CSV_DETECTED) or L.STR_INVALID)
             pvDetails:SetText(err or "")
             pvHint:SetText("")
         end
@@ -644,16 +652,16 @@ local function CreateImportPanel(parent)
     local sync
     function sync(self, userInput)
         local text = self:GetText()
-        local reportId = userInput and EL.MatchReportLink(text)
+        local reportId = userInput and matchLink(text)
         if reportId and not self.checkPending then
             -- wie unten: erst im nächsten Frame, falls das Einfügen zeichenweise ankommt
             self.checkPending = true
             C_Timer.After(0, function()
                 self.checkPending = nil
-                local id = EL.MatchReportLink(self:GetText())
-                if not id then return sync(self, true) end
+                local url, title = matchLink(self:GetText())
+                if not url then return sync(self, true) end
                 self:SetText("")
-                showLink(id)
+                showLink(url, title)
             end)
         end
         if userInput and #text > 200 and not self.checkPending then

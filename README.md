@@ -12,7 +12,7 @@
 
 The Companion never writes into your WoW folder. It only produces a string to copy.
 
-**Without the Companion:** paste the report link into the import field. EasiiLoot shows you the address of the report's `data.csv`. Open it in your browser, copy the whole page and paste it into the same field. Do this once per report, logged in on the simmed character and spec, because the file names neither spec nor realm.
+**Without the Companion:** paste the report link into the import field. EasiiLoot shows you the address of the report's `data.csv`. Open it in your browser, copy the whole page and paste it into the same field. Do this once per report, logged in on the simmed character and spec, because the file names neither spec nor realm. QE Live links work the same way and already contain spec and realm.
 
 ## Features
 
