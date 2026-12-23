@@ -14,5 +14,6 @@ Locale.lua
 Core.lua
 Features.lua
 Group.lua
+LFG.lua
 UI.lua
 Minimap.lua

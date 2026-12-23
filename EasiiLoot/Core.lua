@@ -664,6 +664,10 @@ if CreateFrame then
             EL.db.ui[field] = EL.db.ui[field] == false
             local name = msg == "tooltip" and L.OPT_TOOLTIP or L.OPT_LOOT
             print(EL:Tag() .. (EL.db.ui[field] and L.TOGGLE_ON or L.TOGGLE_OFF):format(name))
+        elseif msg == "lfg" then
+            EL.db.ui.lfg = EL.db.ui.lfg == false
+            EL:RefreshLFG()
+            print(EL:Tag() .. (EL.db.ui.lfg and L.TOGGLE_ON or L.TOGGLE_OFF):format(L.OPT_LFG))
         elseif msg == "settings" or msg == "config" then
             EL:ShowUI("settings")
         elseif msg == "group" then

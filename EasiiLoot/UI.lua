@@ -1788,6 +1788,8 @@ local function CreateSettingsPanel(parent)
     section("SET_SEC_LOOT")
     toggle("OPT_TOOLTIP", "SET_TOOLTIP_DESC", function() return ui().tooltip ~= false end,
         function(v) ui().tooltip = v end)
+    toggle("OPT_LFG", "SET_LFG_DESC", function() return ui().lfg ~= false end,
+        function(v) ui().lfg = v EL:RefreshLFG() end)
     toggle("OPT_LOOT", "SET_LOOT_DESC", function() return ui().lootPopup ~= false end,
         function(v) ui().lootPopup = v end)
     toggle("SET_SOUND", "SET_SOUND_DESC", function() return ui().lootSound ~= false end,
