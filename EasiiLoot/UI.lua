@@ -223,11 +223,16 @@ local function buildItemString(it)
     if (type(bonus) ~= "table" or #bonus == 0) and EL.BonusForIlvl then
         bonus = EL.BonusForIlvl(it.itemId, it.ilvl)
     end
-    if type(bonus) == "table" and #bonus > 0 then
-        return string.format("item:%d%s%d:%s", it.itemId, string.rep(":", 12), #bonus, table.concat(bonus, ":"))
-    end
-    return "item:" .. it.itemId
+    local n = type(bonus) == "table" and #bonus or 0
+    if n == 0 and not it.sourceId then return "item:" .. it.itemId end
+    local text = string.format("item:%d%s", it.itemId, string.rep(":", 12))
+    if n > 0 then text = text .. n .. ":" .. table.concat(bonus, ":") end
+    -- Setteil vom Katalysator: mit den Sekundärwerten des Ausgangsitems zeigen
+    if it.sourceId then text = string.format("%s:1:%d:%d", text, EL.MOD_SOURCE, it.sourceId) end
+    return text
 end
+
+EL.BuildItemString = buildItemString
 
 local function getItemDisplay(it)
     local name, link, quality
@@ -1184,12 +1189,16 @@ local function CreateListPanel(parent, kind)
             EL.suppressTooltip = false
             GameTooltip:AddLine(" ")
             local a = T.accent
-            local bis = EL:GetBiSTooltip(r.item.itemId, true)
+            local bis = EL:GetBiSTooltip(r.item.itemId, true, r.item.sourceId)
             if bis then GameTooltip:AddLine(bis, 1, 0.82, 0) end
             GameTooltip:AddDoubleLine(L.TT_UPGRADE,
                 string.format("+%s %s (%s)", fmtNumber(r.item.dps), r.metric or "DPS", fmtPct(r.item.pct)), a[1], a[2], a[3], 1, 1, 1)
             if r.item.ilvl then
                 GameTooltip:AddDoubleLine(L.TT_ILVL, tostring(r.item.ilvl), a[1], a[2], a[3], 1, 1, 1)
+            end
+            if r.item.sourceId then
+                local from = C_Item and C_Item.GetItemInfo and C_Item.GetItemInfo(r.item.sourceId)
+                GameTooltip:AddLine(L.BIS_CATALYST:format(from or ("Item " .. r.item.sourceId)), 0.6, 0.6, 0.63)
             end
             if r.item.encounter then
                 GameTooltip:AddDoubleLine(L.TT_BOSS, r.item.encounter, a[1], a[2], a[3], 1, 1, 1)
@@ -1257,7 +1266,7 @@ local function CreateListPanel(parent, kind)
             local nc = n > 0 and T.text or T.textDim
             h.name:SetTextColor(nc[1], nc[2], nc[3])
             local nBiS = 0
-            for _, it in ipairs(items) do if EL:IsBiS(it.itemId) then nBiS = nBiS + 1 end end
+            for _, it in ipairs(items) do if EL:IsBiS(it.itemId, it.sourceId) then nBiS = nBiS + 1 end end
             h.diff:SetText((sub or "") .. (nBiS > 0 and ("  " .. EL.BIS_STAR .. " |cffffd100" .. nBiS .. " BiS|r") or ""))
             h.bossIcon:SetShown(bossId ~= nil)
             if bossId then
@@ -1300,7 +1309,7 @@ local function CreateListPanel(parent, kind)
                     r.metric = metric
                     local name, _, quality, icon = getItemDisplay(it)
                     if not name then requestItem(it.itemId) end
-                    local isBiS = EL:IsBiS(it.itemId)
+                    local isBiS = EL:IsBiS(it.itemId, it.sourceId)
                     r.icon:SetTexture(icon)
                     r.name:SetText((isBiS and (EL.BIS_STAR .. " |cffffd100BiS|r  ") or "") .. (name or ("Item " .. it.itemId)))
                     r.bis:SetShown(isBiS)

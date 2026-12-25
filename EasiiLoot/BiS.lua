@@ -230,7 +230,7 @@ function EL:GetBiSRows(specId, view)
         -- Setteile gibt es mit den Werten verschiedener Ausgangsitems, Sim-Werte gehören zum Ausgangsitem
         local dropId = it.from or it.itemId
         -- Sim-Werte nur, wenn sie zur angezeigten Spec gehören
-        local up = ownSpec and (self:FindUpgrade(dropId) or self:FindUpgrade(it.itemId)) or nil
+        local up = ownSpec and (self:FindUpgrade(dropId) or self:FindUpgrade(it.itemId, nil, it.from)) or nil
         local src = map[dropId]
         if not src and up then
             local raid = up.inst.kind == "raid" or up.inst.source == "raid"
@@ -245,7 +245,7 @@ function EL:GetBiSRows(specId, view)
             source = isSetItem(it.itemId) and L.BIS_SET or L.BIS_OTHER
         end
         rows[#rows + 1] = {
-            index = i, itemId = it.itemId, tier = it.tier, order = SLOTS[equipLoc or ""] or 99,
+            index = i, itemId = it.itemId, sourceId = it.from, tier = it.tier, order = SLOTS[equipLoc or ""] or 99,
             ilvl = it.ilvl, slot = equipLoc and _G[equipLoc] or "", upgrade = up,
             owned = ownedItems[it.itemId], source = source,
         }
@@ -259,13 +259,15 @@ function EL:GetBiSRows(specId, view)
 end
 
 -- Steht das Item auf der BiS-Liste der aktuellen Spec? Rückgabe: Tier, Ansicht | nil
-function EL:GetBiSTier(itemId)
+-- sourceId: Ausgangsitem eines Setteils. Nennt die Liste ein anderes, hat das Setteil andere Werte.
+function EL:GetBiSTier(itemId, sourceId)
     if not itemId then return nil end
     local list, view = self:GetPreferredBiSList(self:GetCurrentSpecId())
     if not list then return nil end
     local best
     for _, it in ipairs(list.items) do
-        local tier = it.itemId == itemId and it.tier or it.from == itemId and it.tier == TIER_BIS and TIER_CATALYST
+        local same = it.itemId == itemId and not (sourceId and it.from and it.from ~= sourceId)
+        local tier = same and it.tier or it.from == itemId and it.tier == TIER_BIS and TIER_CATALYST
         if tier == TIER_BIS then return tier, view end
         if tier then best = math.max(best or 0, tier) end
     end
@@ -273,14 +275,14 @@ function EL:GetBiSTier(itemId)
 end
 
 -- Auch das Ausgangsitem zählt: Es ist der Drop, den man für das BiS-Setteil braucht
-function EL:IsBiS(itemId)
-    local tier = self:GetBiSTier(itemId)
+function EL:IsBiS(itemId, sourceId)
+    local tier = self:GetBiSTier(itemId, sourceId)
     return tier == TIER_BIS or tier == TIER_CATALYST
 end
 
 -- Zeilen für Item-Tooltips: Hinweis, Zusatz. Der Zusatz erklärt, warum kein Upgrade-Wert dabeisteht.
-function EL:GetBiSTooltip(itemId, hasUpgrade)
-    local tier, view = self:GetBiSTier(itemId)
+function EL:GetBiSTooltip(itemId, hasUpgrade, sourceId)
+    local tier, view = self:GetBiSTier(itemId, sourceId)
     if tier ~= TIER_BIS and tier ~= TIER_CATALYST then return nil end
     local spec = self:GetSpecLabel(self:GetCurrentSpecId())
     local text = (tier == TIER_BIS and L.BIS_TT or L.BIS_TT_CATALYST):format(spec, self:GetBiSViewLabel(view))

@@ -85,6 +85,20 @@ assert(EL:Import(HEAD .. "Testchar,1000\n-1/1304/dungeon-mythic-weekly10/2001/31
 eq(own().instances["bonus:1304:dungeon-mythic-weekly10"].source, "dungeon", "bonus dungeon")
 eq(own().instances["bonus:1320:raid-vault-mythic"].source, "raid", "bonus raid")
 
+-- set pieces from the Catalyst keep the source item, so each dungeon shows its own stats
+assert(EL:Import(HEAD .. "Testchar,1000\n-1/1304/dungeon-mythic-weekly10/9001/318/8017/head////7001,1010\n"
+    .. "-1/1304/dungeon-mythic-weekly10/9001/318/8017/head////7002,1020\n"
+    .. "-1/1322/dungeon-mythic-weekly10/9001/318/8017/head////7003,1005\n"
+    .. "1320/2887/raid-vault-mythic/9001/334/8017/head////,1030\n"))
+local two = own().instances["bonus:1304:dungeon-mythic-weekly10"].items
+eq(#two, 2, "one entry per source") eq(two[1].sourceId, 7002, "best source first") eq(two[2].sourceId, 7001, "second source")
+eq(own().instances["bonus:1322:dungeon-mythic-weekly10"].items[1].sourceId, 7003, "source of the other dungeon")
+eq(own().instances["bonus:1320:raid-vault-mythic"].items[1].sourceId, nil, "token has no source")
+eq(EL:FindUpgrade(9001, 318, 7003).item.pct, 0.5, "value for this source")
+eq(EL:FindUpgrade(9001, 318, 7999).item.pct, 3, "unknown source falls back to the token")
+eq(EL.LinkSource("|cffa335ee|Hitem:9001::::::::80:262::16:2:4786:12849:2:28:3615:64:7003:::::|h[x]|h|r"), 7003, "source in a link")
+eq(EL.LinkSource("item:9001::::::::::::2:4786:12849"), nil, "link without source") eq(EL.LinkSource(nil), nil, "no link")
+
 -- errors
 eq(select(2, EL:Import("Other,1000\n1296/1/raid-heroic/1/1,1001")), ns.L.CSV_OTHER_CHAR:format("Other", "Other"), "other char")
 eq(select(2, EL:Import("1296/1/raid-heroic/1/1,1001")), ns.L.CSV_NO_BASE, "no baseline")

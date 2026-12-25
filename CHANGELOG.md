@@ -2,6 +2,12 @@
 
 Each `## vX.Y.Z` section is uploaded as the changelog of that version on CurseForge, so keep the heading format.
 
+## Unreleased
+
+- Set pieces from the Catalyst show the stats of the item that drops in that dungeon or raid, instead of the same default stats everywhere. The tooltip also names that item.
+- Set pieces are only marked as BiS where the item with the right stats drops.
+- Please import your Raidbots reports again to get the correct stats. Import strings from the Companion app do not contain the needed information, use the import in game.
+
 ## v1.1.0
 
 ### New

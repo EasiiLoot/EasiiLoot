@@ -258,9 +258,35 @@ function EL:GetUpgradeList(itemId)
     return list[1] and list or nil
 end
 
--- Bester Eintrag für ein Item; bevorzugt gleiches Itemlevel
-function EL:FindUpgrade(itemId, ilvl)
+-- Link-Modifikator eines Katalysator-Items: ID des Ausgangsitems, von dem die Sekundärwerte stammen
+EL.MOD_SOURCE = 64
+
+function EL.LinkSource(link)
+    local body = type(link) == "string" and link:match("item:([%-%d:]+)")
+    if not body then return nil end
+    local f = {}
+    for part in (body .. ":"):gmatch("([^:]*):") do f[#f + 1] = tonumber(part) or 0 end
+    local at = 14 + (f[13] or 0)        -- Feld 13: Anzahl Boni, danach die Boni, dann die Modifikatoren
+    for i = 1, f[at] or 0 do
+        if f[at + 2 * i - 1] == EL.MOD_SOURCE then return f[at + 2 * i] end
+    end
+    return nil
+end
+
+-- Nur Einträge mit den Werten dieses Ausgangsitems, sonst die ohne Angabe (Marken, ältere Importe)
+local function withSource(list, sourceId)
+    local exact, unknown = {}, {}
+    for _, e in ipairs(list) do
+        local s = e.item.sourceId
+        if s == sourceId then exact[#exact + 1] = e elseif not s then unknown[#unknown + 1] = e end
+    end
+    return exact[1] and exact or unknown[1] and unknown or nil
+end
+
+-- Bester Eintrag für ein Item; bevorzugt gleiches Itemlevel. sourceId: Ausgangsitem eines Setteils
+function EL:FindUpgrade(itemId, ilvl, sourceId)
     local list = self:GetUpgradeList(itemId)
+    if list and sourceId then list = withSource(list, sourceId) end
     if not list then return nil end
     if ilvl then
         for _, e in ipairs(list) do
@@ -410,10 +436,13 @@ function EL:FinalizeInstance(inst, baseDps)
         pct = pct or 0
         if itemId and dps > 0 then
             local enc = tonumber(it.encounterId) or 0
-            local k = itemId .. ":" .. enc
+            -- Setteile behalten am Katalysator die Werte des Ausgangsitems: je Ausgangsitem ein Eintrag
+            local source = tonumber(it.sourceId)
+            local k = itemId .. ":" .. enc .. ":" .. (source or 0)
             if not best[k] or best[k].dps < dps then
                 best[k] = {
                     itemId = itemId,
+                    sourceId = source,
                     encounterId = enc,
                     encounter = it.encounter,
                     name = it.name,
