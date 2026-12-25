@@ -38,6 +38,7 @@ RBDT1:<Base64( zlib( UTF-8 JSON ) )>
       "items": [
         {
           "itemId": 228888,        // required
+          "sourceId": 193765,      // optional, set pieces from the Catalyst: the item that drops. Its secondary stats carry over
           "dps": 31000.0,          // required: gain = profileset.mean - baseDps
           "pct": 3.1,              // optional, otherwise dps / baseDps * 100
           "ilvl": 678, "slot": "finger2",
@@ -51,7 +52,7 @@ RBDT1:<Base64( zlib( UTF-8 JSON ) )>
 }
 ```
 
-Import rules: items with `dps <= 0` are dropped. Identical `itemId` + `encounterId` (for example ring 1 / ring 2) is reduced to the best value. A report replaces existing data with the same `kind:instanceId:difficulty`; everything else is kept, so raid and M+ reports can be imported one after another.
+Import rules: items with `dps <= 0` are dropped. Identical `itemId` + `encounterId` + `sourceId` (for example ring 1 / ring 2) is reduced to the best value. A report replaces existing data with the same `kind:instanceId:difficulty`; everything else is kept, so raid and M+ reports can be imported one after another.
 
 ## Raidbots `data.csv` pasted into the addon
 
@@ -60,6 +61,7 @@ Import rules: items with `dps <= 0` are dropped. Identical `itemId` + `encounter
 - Columns `name,dps_mean,…`; only the first two are used. The first row without `/` in the name is the character (baseline), item rows use the same name format as `data.json` (see below).
 - Not in the file: spec, class, realm, gear, sim date, bonus IDs, item and instance names. The addon uses the logged-in character (the name must match), its active spec and current gear, and the import time. Without bonus IDs the item tooltip shows the base item; the simulated item level is listed separately.
 - M+ rows do not name the dungeon (`instanceId <= 0`). The addon reads the loot lists of the current season's dungeons from the Encounter Journal and looks up the item, or the source item for catalyst rows. Items without a match are skipped and counted in the import message.
+- The last field of a catalyst row is kept as `sourceId`. The addon adds it to the item link as modifier 64 (the client's own marker for the source item), so the tooltip shows the stats of the item that drops. Import strings from the Companion 1.2.0 do not contain it.
 - Rows `-1/<dungeonInstanceId>/dungeon-mythic-weekly…` mark a bonus roll report. A bonus roll report without any dungeon row cannot be told apart from a raid vault report and is imported as raid.
 
 ## SavedVariables

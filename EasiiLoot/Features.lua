@@ -86,9 +86,10 @@ local function addTooltipLines(tt, itemId, link)
     if EL.suppressTooltip or not EL.db or EL.db.ui.tooltip == false then return end
     if not itemId or isSecret(itemId) then return end
     local ilvl = itemLevelOf(link)
-    local e, list = EL:FindUpgrade(itemId, ilvl)
+    local source = not isSecret(link) and EL.LinkSource(link) or nil
+    local e, list = EL:FindUpgrade(itemId, ilvl, source)
     local bis, bisInfo = nil, nil
-    if EL.GetBiSTooltip then bis, bisInfo = EL:GetBiSTooltip(itemId, e ~= nil) end
+    if EL.GetBiSTooltip then bis, bisInfo = EL:GetBiSTooltip(itemId, e ~= nil, source) end
     if not e then
         if bis then
             tt:AddLine(" ")

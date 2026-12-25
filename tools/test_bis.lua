@@ -119,6 +119,14 @@ eq(EL:GetBiSTooltip(103) ~= nil, true, "second BiS item")
 eq(EL:GetBiSTooltip(105), nil, "no BiS claim for alternatives")
 eq(EL:GetBiSTooltip(104), star .. "Catalyst item for your BiS: Elemental Shaman (Overall)", "catalyst source") eq(EL:IsBiS(104), true, "drop to look for")
 eq(EL:GetBiSTooltip(106), nil, "catalyst source of an alternative")
+eq(EL:IsBiS(103, 104), true, "set piece with the BiS stats") eq(EL:IsBiS(103, 999), false, "set piece from another item")
+eq(EL:GetBiSTooltip(103, true, 999), nil, "no BiS claim for other stats")
+eq(EL:GetBiSRows(262, "overall")[2].sourceId, 104, "tooltip gets the source")
+eq(EL.BuildItemString({ itemId = 103, sourceId = 104, bonusIds = { 4786, 12849 } }),
+    "item:103" .. (":"):rep(12) .. "2:4786:12849:1:64:104", "link with source")
+eq(EL.LinkSource(EL.BuildItemString({ itemId = 103, sourceId = 104, bonusIds = { 4786 } })), 104, "round trip")
+eq(EL.LinkSource("item:103" .. (":"):rep(12) .. ":1:64:104"), 104, "source without bonus IDs")
+eq(EL.BuildItemString({ itemId = 101, bonusIds = { 4786 } }), "item:101" .. (":"):rep(12) .. "1:4786", "link without source")
 spec = 264
 eq(EL:GetBiSTooltip(101), nil, "other spec")
 spec = 262

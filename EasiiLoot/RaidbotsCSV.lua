@@ -278,7 +278,7 @@ function EL:DecodeRaidbotsCSV(text)
                 local encName
                 if enc > 0 and EJ_GetEncounterInfo then encName = EJ_GetEncounterInfo(enc) end
                 rep.items[#rep.items + 1] = {
-                    itemId = r.itemId, ilvl = r.ilvl, slot = r.slot,
+                    itemId = r.itemId, sourceId = r.source, ilvl = r.ilvl, slot = r.slot,
                     encounterId = enc, encounter = encName,
                     dps = round(gain, 1), pct = round(gain / base * 100, 3),
                 }
