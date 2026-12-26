@@ -2,6 +2,11 @@
 
 Each `## vX.Y.Z` section is uploaded as the changelog of that version on CurseForge, so keep the heading format.
 
+## v1.1.2
+
+### Fixed
+- **Weekly plan:** items you already have at the same or a higher item level no longer count as upgrades. This affects dungeons, raid bosses, the best bonus roll and the Great Vault values.
+
 ## v1.1.1
 
 - Set pieces from the Catalyst show the stats of the item that drops in that dungeon or raid, instead of the same default stats everywhere. The tooltip also names that item.
