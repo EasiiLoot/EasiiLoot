@@ -470,6 +470,13 @@ local function sumPct(items)
     return s
 end
 
+-- Items, die noch fehlen. Vorhandene zählen im Pool weiter als Zug ohne Gewinn.
+local function openItems(items)
+    local open = {}
+    for _, it in ipairs(items) do if not EL:IsCovered(it) then open[#open + 1] = it end end
+    return open
+end
+
 -- Liefert { dungeons = {...}, bosses = {...}, vault = {...}, bonus = entry|nil }
 function EL:BuildWeeklyPlan()
     local profile = self:GetActiveProfile()
@@ -481,9 +488,10 @@ function EL:BuildWeeklyPlan()
         if inst.kind == "dungeon" then
             local n = inst.itemCount or #inst.items
             if not inst.itemCount then exact = false end
-            local ev = n > 0 and sumPct(inst.items) / n or 0
-            plan.dungeons[#plan.dungeons + 1] = { inst = inst, ev = ev, best = inst.bestPct or 0, n = #inst.items }
-            for _, it in ipairs(inst.items) do dPool[#dPool + 1] = it.pct or 0 end
+            local open = openItems(inst.items)
+            local ev = n > 0 and sumPct(open) / n or 0
+            plan.dungeons[#plan.dungeons + 1] = { inst = inst, ev = ev, best = open[1] and open[1].pct or 0, n = #open }
+            for _, it in ipairs(open) do dPool[#dPool + 1] = it.pct or 0 end
             dN = dN + n
         elseif inst.kind == "raid" then
             local byEnc = {}
@@ -491,7 +499,6 @@ function EL:BuildWeeklyPlan()
                 local id = it.encounterId or 0
                 byEnc[id] = byEnc[id] or { items = {}, name = it.encounter }
                 table.insert(byEnc[id].items, it)
-                rPool[#rPool + 1] = it.pct or 0
             end
             local counts = inst.encounterItemCounts
             if counts then
@@ -502,15 +509,20 @@ function EL:BuildWeeklyPlan()
             end
             for id, g in pairs(byEnc) do
                 local n = counts and tonumber(counts[tostring(id)]) or #g.items
-                local ev = n > 0 and sumPct(g.items) / n or 0
+                local open = openItems(g.items)
+                local ev = n > 0 and sumPct(open) / n or 0
+                for _, it in ipairs(open) do rPool[#rPool + 1] = it.pct or 0 end
                 -- 0 = Items ohne bekannten Boss (QE Live): nicht als Boss empfehlen
-                if id ~= 0 then
+                if id ~= 0 and #open > 0 then
                     plan.bosses[#plan.bosses + 1] = { inst = inst, encounterId = id, name = g.name, ev = ev,
-                        best = g.items[1] and g.items[1].pct or 0, n = #g.items }
+                        best = open[1].pct or 0, n = #open }
                 end
             end
-        elseif inst.kind == "bonus" and (inst.bestPct or 0) > (plan.bonus and plan.bonus.best or 0) then
-            plan.bonus = { inst = inst, best = inst.bestPct, item = inst.items[1] }
+        elseif inst.kind == "bonus" then
+            local it = openItems(inst.items)[1]
+            if it and (it.pct or 0) > (plan.bonus and plan.bonus.best or 0) then
+                plan.bonus = { inst = inst, best = it.pct, item = it }
+            end
         end
     end
     local byEv = function(a, b) if a.ev ~= b.ev then return a.ev > b.ev end return a.best > b.best end
