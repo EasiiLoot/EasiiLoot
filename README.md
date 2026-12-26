@@ -2,7 +2,7 @@
 
 **Raidbots Droptimizer results in World of Warcraft.** EasiiLoot shows your best expected upgrade for every dungeon, raid boss and bonus roll directly in game, so you know where to spend your keys and your time.
 
-> Addon v1.1.2. Retail only. Questions, bugs and ideas: [EasiiLoot Discord](https://discord.gg/kCBU3ZPDMb).
+> Addon v1.1.3. Retail only. Questions, bugs and ideas: [EasiiLoot Discord](https://discord.gg/kCBU3ZPDMb).
 
 ## How it works
 

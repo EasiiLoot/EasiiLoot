@@ -40,8 +40,9 @@ C_Item = {
     GetItemInfo = function(id) return "Item" .. tostring(id), "link", 4 end,
     GetDetailedItemLevelInfo = function() return 320 end,
 }
-function GetInventoryItemID(_, s) return s == 1 and 102 or nil end
-function GetInventoryItemLink(_, s) return s == 1 and "link" or nil end
+local chest -- link of the equipped set piece 103
+function GetInventoryItemID(_, s) return s == 1 and 102 or s == 5 and chest and 103 or nil end
+function GetInventoryItemLink(_, s) return s == 1 and "link" or s == 5 and chest or nil end
 
 -- journal: dungeon 1304 drops 101, raid 1400 drops 104 (catalyst source)
 local open, ready, sel, tier = false, true, nil, 1
@@ -127,6 +128,24 @@ eq(EL.BuildItemString({ itemId = 103, sourceId = 104, bonusIds = { 4786, 12849 }
 eq(EL.LinkSource(EL.BuildItemString({ itemId = 103, sourceId = 104, bonusIds = { 4786 } })), 104, "round trip")
 eq(EL.LinkSource("item:103" .. (":"):rep(12) .. ":1:64:104"), 104, "source without bonus IDs")
 eq(EL.BuildItemString({ itemId = 101, bonusIds = { 4786 } }), "item:101" .. (":"):rep(12) .. "1:4786", "link without source")
+-- same set piece from two items: only the version you have counts as owned
+local function wear(link)
+    chest = link
+    EL:InvalidateOwned()
+    local r = EL:GetBiSRows(262, "overall")
+    return r[2].owned, r[3].owned
+end
+local function piece(source) return EL.BuildItemString({ itemId = 103, sourceId = source, bonusIds = { 4786 } }) end
+local bisOwned, altOwned = wear(piece(106))
+eq(bisOwned, nil, "BiS piece missing") eq(altOwned, 320, "alternative owned")
+eq(EL:IsCovered({ itemId = 103, sourceId = 104, ilvl = 320 }), false, "other stats are still an upgrade")
+eq(EL:IsCovered({ itemId = 103, sourceId = 106, ilvl = 320 }), true, "same stats")
+bisOwned, altOwned = wear(piece(104))
+eq(bisOwned, 320, "BiS piece owned") eq(altOwned, nil, "alternative missing")
+eq(select(2, EL:GetBiSTooltip(103, false, 104)), L.TT_OWNED:format(320), "tooltip of the owned piece")
+bisOwned, altOwned = wear(piece(nil))
+eq(bisOwned, 320, "unknown source counts") eq(altOwned, 320, "unknown source counts for both")
+wear(nil)
 spec = 264
 eq(EL:GetBiSTooltip(101), nil, "other spec")
 spec = 262

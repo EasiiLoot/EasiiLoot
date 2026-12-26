@@ -43,15 +43,20 @@ EL.UpgradeSourceText = sourceText
 ------------------------------------------------------------------------
 
 local owned
+local ownedSources = {}     -- itemId -> { [Ausgangsitem, 0 = unbekannt] = Itemlevel }
 function EL:InvalidateOwned() owned = nil end
 
 function EL:GetOwnedItems()
     if owned then return owned end
-    owned = {}
+    owned, ownedSources = {}, {}
     local function add(id, link)
         if not id or isSecret(id) then return end
         local lvl = itemLevelOf(link) or 0
         if not owned[id] or lvl > owned[id] then owned[id] = lvl end
+        local source = not isSecret(link) and EL.LinkSource(link) or 0
+        local by = ownedSources[id]
+        if not by then by = {} ownedSources[id] = by end
+        by[source] = math.max(by[source] or 0, lvl)
     end
     if GetInventoryItemID then
         for slot = 1, 19 do add(GetInventoryItemID("player", slot), GetInventoryItemLink("player", slot)) end
@@ -69,10 +74,20 @@ function EL:GetOwnedItems()
     return owned
 end
 
+-- Itemlevel des vorhandenen Items | nil. Setteile haben je Ausgangsitem (sourceId) andere Werte,
+-- deshalb zählt nur ein Setteil vom selben Ausgangsitem oder eines, dessen Ausgangsitem unbekannt ist.
+function EL:GetOwnedLevel(itemId, sourceId)
+    local any = self:GetOwnedItems()[itemId]
+    local by = sourceId and ownedSources[itemId]
+    if not any or not by then return any end
+    if by[sourceId] and by[0] then return math.max(by[sourceId], by[0]) end
+    return by[sourceId] or by[0]
+end
+
 -- true, ownedIlvl wenn das Item in gleicher oder höherer Stufe vorhanden ist
 function EL:IsCovered(it)
     if not it or not it.itemId then return false end
-    local lvl = self:GetOwnedItems()[it.itemId]
+    local lvl = self:GetOwnedLevel(it.itemId, it.sourceId)
     if not lvl then return false end
     if lvl == 0 or not it.ilvl or lvl >= it.ilvl then return true, lvl end
     return false, lvl
