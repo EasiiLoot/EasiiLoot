@@ -223,7 +223,6 @@ function EL:GetBiSRows(specId, view)
     if not list then return {} end
     local map, state = getSourceMap()
     local ownSpec = specId == self:GetCurrentSpecId()
-    local ownedItems = self:GetOwnedItems()
     local rows = {}
     for i, it in ipairs(list.items) do
         local equipLoc = instantInfo(it.itemId)
@@ -247,7 +246,7 @@ function EL:GetBiSRows(specId, view)
         rows[#rows + 1] = {
             index = i, itemId = it.itemId, sourceId = it.from, tier = it.tier, order = SLOTS[equipLoc or ""] or 99,
             ilvl = it.ilvl, slot = equipLoc and _G[equipLoc] or "", upgrade = up,
-            owned = ownedItems[it.itemId], source = source,
+            owned = self:GetOwnedLevel(it.itemId, it.from), source = source,
         }
     end
     table.sort(rows, function(a, b)
@@ -289,7 +288,7 @@ function EL:GetBiSTooltip(itemId, hasUpgrade, sourceId)
     text = EL.BIS_STAR .. " " .. text
     if hasUpgrade then return text end
 
-    local have = self:GetOwnedItems()[itemId]
+    local have = self:GetOwnedLevel(itemId, sourceId)
     if have then return text, L.TT_OWNED:format(have) end
     -- "Kein Upgrade" nur behaupten, wenn der Fundort wirklich mit dieser Spec gesimmt wurde
     if not sourceMap then self:PreloadBiSSources() end

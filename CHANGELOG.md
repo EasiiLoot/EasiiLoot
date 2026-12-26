@@ -2,6 +2,11 @@
 
 Each `## vX.Y.Z` section is uploaded as the changelog of that version on CurseForge, so keep the heading format.
 
+## v1.1.3
+
+### Fixed
+- **Set pieces you own:** the same set piece can have different stats, depending on the item it was made from at the Catalyst. The BiS list, the weekly plan and tooltips now only show a set piece as owned if you have the version with those stats. Before, the BiS piece and its alternative were both marked as owned.
+
 ## v1.1.2
 
 ### Fixed
