@@ -2,6 +2,12 @@
 
 Each `## vX.Y.Z` section is uploaded as the changelog of that version on CurseForge, so keep the heading format.
 
+## v1.1.4
+
+### Changed
+- **BiS lists updated (December 30):** Method has updated its guides more recently than Icy Veins for every spec, so its picks now come first and the Icy Veins picks are listed as alternatives where they differ. About one in seven BiS items changes. Lists that Method does not have still come from Icy Veins.
+- Survival Hunter (trinket, head, weapon) and Enhancement Shaman (head) follow the current Method lists.
+
 ## v1.1.3
 
 ### Fixed

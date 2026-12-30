@@ -38,6 +38,10 @@ class Merge(unittest.TestCase):
         text = "253|overall|IV|trinket=Lightspire Core/Lustrous Golden Plumage/Font of Venomous Rage\n"
         self.assertEqual([e[3] for e in merged(text)], [False, False, True])
 
+    def test_missing_ring_comes_from_the_other_guide(self):
+        merged = build_db.merge([{"finger": [(1, 334, 0, ())]}, {"finger": [(1, 334, 0, ()), (2, 334, 0, ()), (3, 334, 0, ())]}])
+        self.assertEqual(merged, [(1, 334, 0, False), (2, 334, 0, False), (3, 334, 0, True)])
+
     def test_same_as_overall(self):
         text = "253|overall|IV|neck=Aqirbane Reliquary;back=Silken Voodoo Drape\n" \
                "253|raid|IV|+overall;back=Amani Summoning Shawl\n"
