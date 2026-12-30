@@ -31,8 +31,8 @@ for _cls, _armor, _ids in (
         (12, 2, (577, 581, 1480)), (13, 3, (1467, 1468, 1473))):
     SPECS.update({i: (_cls, _armor) for i in _ids})
 # The newer guide decides where two guides differ, the other item becomes the
-# alternative. Icy Veins is newer except for these specs.
-NEWEST = {i: "M" for i in (62, 63, 64, 105, 257, 258, 266, 267, 268, 269, 270, 1467, 1473)}
+# alternative. Checked on 30 Dec 2026: Method is newer for every spec.
+NEWEST = {i: "M" for i in SPECS}
 PLACES = {
     "Coiled Altar": "1320:2883", "Ula'tek": "1320:2895", "Kith'ix": "1324:2896", "Nek'zali": "1320:2888",
     "Vashnik": "1320:2882", "Sszorak": "1320:2871", "Twin Fangs": "1320:2887", "Nymrissa Wavecaller": "1317:2849",
@@ -130,6 +130,10 @@ def merge(order):
                     picks = [other]
                     break
         room = 2 if slot in ("finger", "trinket") else 1
+        if picks and len(picks) < room:
+            # A guide may name only one ring, the next guide fills the second place.
+            spare = [p for g in order for p in g.get(slot, []) if p[0] not in {q[0] for q in picks}]
+            picks = picks + spare[:room - len(picks)]
         for n, p in enumerate(picks):
             add(p, n >= room)
         for g in order:
